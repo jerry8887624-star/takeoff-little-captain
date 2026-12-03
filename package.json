@@ -1,0 +1,18 @@
+{
+  "name": "takeoff-little-captain",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "起飛吧！小機長 — a browser taxi-and-takeoff game built with three.js and the Polyfork Airport kit.",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 47321 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 47321 --strictPort"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "vite": "6.0.6"
+  }
+}
