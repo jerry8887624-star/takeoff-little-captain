@@ -5,7 +5,14 @@ export function createAudio() {
   let engine = null;
   let gain = null;
   let filter = null;
+  let master = null;
   let muted = localStorage.getItem(STORE) === '1';
+
+  function applyMaster() {
+    if (!master || !ctx) return;
+    master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.value = muted ? 0 : 1;
+  }
 
   function ensure() {
     if (ctx) return;
@@ -20,14 +27,17 @@ export function createAudio() {
     filter.frequency.value = 420;
     gain = ctx.createGain();
     gain.gain.value = 0;
+    master = ctx.createGain();
+    master.gain.value = muted ? 0 : 1;
     engine.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(master);
+    master.connect(ctx.destination);
     engine.start();
   }
 
   function blip(freq, dur = 0.12, type = 'sine', volume = 0.07) {
-    if (!ctx || muted) return;
+    if (!ctx || muted || !master) return;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = type;
@@ -35,7 +45,7 @@ export function createAudio() {
     g.gain.setValueAtTime(volume, ctx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + dur);
     osc.connect(g);
-    g.connect(ctx.destination);
+    g.connect(master);
     osc.start();
     osc.stop(ctx.currentTime + dur);
   }
@@ -44,14 +54,22 @@ export function createAudio() {
     get muted() {
       return muted;
     },
+    get masterGain() {
+      return master ? master.gain.value : null;
+    },
+    get contextState() {
+      return ctx ? ctx.state : 'none';
+    },
     resume() {
       ensure();
       ctx?.resume();
+      applyMaster();
     },
     toggle() {
       muted = !muted;
       localStorage.setItem(STORE, muted ? '1' : '0');
       if (gain && muted) gain.gain.value = 0;
+      applyMaster();
       return muted;
     },
     update(throttle, speed) {
@@ -62,6 +80,7 @@ export function createAudio() {
       filter.frequency.setTargetAtTime(380 + throttle * 900, now, 0.1);
       const vol = muted ? 0 : 0.012 + throttle * 0.04 + Math.min(speed, 40) * 0.0004;
       gain.gain.setTargetAtTime(vol, now, 0.08);
+      applyMaster();
     },
     checkpoint() {
       blip(620, 0.09);

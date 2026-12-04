@@ -10,7 +10,7 @@
 2. **讓行地勤**：油罐車會橫切滑行道，先停下來讓它過去。
 3. **趕場起飛**：時間更短，滑行道和聯絡道都有車。
 
-分數看三件事：剩下多少時間、通過檢查點時有多貼近中心、全程有沒有受損。撞到車輛、其他飛機或建築算一次受損，三次就取消航班。離開鋪面會變得很慢，偏離太久也算受損。時間歸零一樣失敗。
+分數看三件事：剩下多少時間、通過檢查點時有多貼近中心、全程有沒有受損。撞到車輛、其他飛機或建築，只有較重的撞擊（接近速度大約超過 4 公尺／秒）會算一次受損；一直貼著牆推油門不會再扣。三次就取消航班。離開鋪面會變得很慢，從草地上輕輕碰上建築只會被擋住、不會扣血（這是故意的，讓遊玩更友善）。時間歸零一樣失敗。
 
 ### 操作
 
@@ -20,7 +20,7 @@
 | 油門 | W / ↑ 增加，S / ↓ 減少。手機用右側拉桿，放開後油門會停在那裡。 |
 | 煞車 | 空白鍵，或紅色「煞車」按鈕。 |
 | 暫停 | Esc，或畫面上的「暫停」。 |
-| 音效 | M，或標題畫面上的音效按鈕。 |
+| 音效 | M，或標題畫面、抬頭顯示上的音效按鈕。 |
 
 ## 在本機執行
 
@@ -84,3 +84,9 @@ gh api --method POST /repos/<你的帳號>/takeoff-little-captain/pages -f build
 | `?final=1&stars=1..3` | Jump to the all-flights total-stars screen |
 | `?lite=1` / `?lite=0` | Force / disable the low-end render path (touch devices use it by default) |
 | `?bot` | Autopilot |
+| `?spawn=runway` | Start lined up on runway 36, all checkpoints done, ready to take off. Skips the countdown. |
+| `?spawn=cp5` | Start just before checkpoint 5 |
+| `?spawn=tower` | Start on the runway about 30 m from the control tower, facing it |
+| `?spawn=truck` | Start on the taxiway, just north of the QK256 / QK512 tanker crossing |
+
+`?spawn=` works with `?level=1..3` (for the tanker, use `?level=2` or `?level=3`). The game jumps straight into play, skipping the 3-second countdown.

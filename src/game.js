@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  START, CHECKPOINTS, LEVELS, TRAFFIC, onPavement, onRunway, wrapAngle, clampInBounds,
+  START, CHECKPOINTS, LEVELS, TRAFFIC, SPAWNS, onPavement, onRunway, wrapAngle, clampInBounds,
 } from './course.js';
 import { formatTime, wantsTouch } from './ui.js';
 import { yawRate, smoothSteer, taxiCap, pointExit, segmentExitCircle } from './handling.js';
@@ -17,6 +17,8 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   const debugWin = query.get('win') === '1';
   const debugFinal = query.get('final') === '1';
   const debugStars = Math.min(3, Math.max(1, Math.round(Number(query.get('stars')) || 3)));
+  const spawnName = query.get('spawn');
+  const spawn = SPAWNS[spawnName] || null;
 
   const sky = new THREE.Color(0xc5dff2);
   scene.background = sky;
@@ -222,6 +224,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       const def = TRAFFIC[item.id];
       const slot = world.traffic[item.id];
       movers.push({
+        id: item.id,
         slot,
         from: def.from,
         to: def.to,
@@ -262,13 +265,28 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     botClearWait = 0;
     input.setThrottle(0);
     resetMovers(spec);
+    if (spawn) {
+      x = spawn.x;
+      z = spawn.z;
+      heading = spawn.heading;
+      if (Number.isFinite(spawn.cp)) {
+        cpIndex = Math.max(0, Math.min(CHECKPOINTS.length, spawn.cp));
+        cpBest = Infinity;
+        cpInside = 0;
+      }
+    }
     applySky(index);
     applyPose();
     placeChaseCamera();
-    phase = 'countdown';
+    phase = spawn ? 'play' : 'countdown';
+    if (spawn) {
+      countdown = 0;
+      goBanner = 0;
+    }
     ui.show(null);
     ui.setHudVisible(true);
-    ui.setCallout('3', '倒數結束就開始計時');
+    if (spawn) ui.setCallout(null);
+    else ui.setCallout('3', '倒數結束就開始計時');
     touchOn();
     audio.resume();
     clock.getDelta();
@@ -1076,6 +1094,34 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     get x() { return x; },
     get z() { return z; },
     get heading() { return heading; },
+    get rotating() { return rotating; },
+    get hold() { return phase === 'play' && hazardAhead(); },
+    get hint() { return document.querySelector('#hud-hint-text')?.textContent || ''; },
+    get muted() { return audio.muted; },
+    get masterGain() { return audio.masterGain; },
+    get audioState() { return audio.contextState; },
+    failNow(reason = '超過時限，錯過起飛時段。') {
+      if (phase !== 'play') {
+        phase = 'play';
+        ui.setHudVisible(true);
+      }
+      fail(reason);
+    },
+    setTraffic(id, unit, freeze = false) {
+      const mover = movers.find((item) => item.id === id);
+      if (!mover) return false;
+      mover.t = Math.max(0, Math.min(1, unit)) * mover.len;
+      mover.dir = 1;
+      const u = mover.len ? mover.t / mover.len : 0;
+      const px = mover.from.x + (mover.to.x - mover.from.x) * u;
+      const pz = mover.from.z + (mover.to.z - mover.from.z) * u;
+      const face = Math.atan2(mover.to.x - mover.from.x, mover.to.z - mover.from.z);
+      mover.slot.obj.position.set(px, 0.05, pz);
+      mover.slot.obj.rotation.y = face - mover.slot.nose;
+      mover.slot.obj.visible = true;
+      if (freeze) mover.speed = 0;
+      return true;
+    },
   };
 
   resize();
@@ -1087,7 +1133,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       showTitle();
       renderer.setAnimationLoop(frame);
       if (debugWin || debugFinal) jumpToEndScreen();
-      else if (bot) beginLevel(startingLevel());
+      else if (bot || spawn) beginLevel(startingLevel());
     },
     togglePause,
     touchAllowed() {

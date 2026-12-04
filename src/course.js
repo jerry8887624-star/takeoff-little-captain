@@ -94,6 +94,15 @@ export function onRunway(x, z) {
 /** Soft playable limit. Encloses pavement, buildings and the fence, not the whole grass field. */
 export const BOUNDS = { minX: -200, maxX: 180, minZ: -100, maxZ: 300 };
 
+/** QA start poses. `cp` is the next checkpoint index (6 = all done, ready to take off). */
+export const SPAWNS = {
+  runway: { x: 0, z: 24, heading: 0, cp: 6 },
+  cp5: { x: -38, z: -8, heading: Math.PI / 2, cp: 4 },
+  tower: { x: 9, z: 86, heading: Math.PI / 2, cp: 0 },
+  truck: { x: -50, z: 32, heading: Math.PI, cp: 2 },
+};
+
+
 export function clampInBounds(x, z) {
   const cx = Math.min(BOUNDS.maxX, Math.max(BOUNDS.minX, x));
   const cz = Math.min(BOUNDS.maxZ, Math.max(BOUNDS.minZ, z));

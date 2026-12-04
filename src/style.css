@@ -428,6 +428,55 @@ body.show-touch .instruments { justify-content: center; }
   #overlay { align-items: center; }
   .stars img { width: 40px; height: 40px; }
 }
+
+/* Short landscape: result / fail / final cards must fit with no inner scrollbar. */
+@media (max-height: 450px) {
+  #overlay {
+    padding: 8px 12px;
+    align-items: center;
+  }
+  .card.result {
+    max-height: calc(100dvh - 16px);
+    overflow: hidden;
+    padding: 8px 16px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    width: min(520px, 100%);
+  }
+  .card.result .kicker { font-size: 10px; letter-spacing: 0.1em; }
+  .card.result h1, .card.result h2 {
+    font-size: 1.15rem;
+    margin: 0 0 4px;
+  }
+  .card.result .deck { font-size: 13px; line-height: 1.35; margin: 0 0 4px; }
+  .card.result .stars { margin: 0 0 6px; gap: 4px; }
+  .card.result .stars img,
+  .card.result .stars.big img { width: 26px; height: 26px; }
+  .card.result .stars img:nth-child(2) { transform: none; }
+  .card.result .stars small { margin-left: 6px; font-size: 13px; }
+  .card.result .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+    margin: 0 0 8px;
+  }
+  .card.result .stats li { padding: 3px 0; font-size: 13px; border-top: 1px solid var(--concrete); }
+  .card.result .big-score { font-size: 1.35rem; margin: 0 0 8px; }
+  .card.result .actions {
+    margin-top: auto;
+    flex-shrink: 0;
+    gap: 8px;
+  }
+  .card.result .cta,
+  .card.result .ghost-btn {
+    min-height: 40px;
+    min-width: 108px;
+    font-size: 15px;
+    padding: 0 16px;
+  }
+  .card.result[hidden] { display: none; }
+}
 @media (min-width: 980px) and (min-height: 640px) {
   #overlay:has([data-screen="title"]:not([hidden])) { align-items: end; justify-items: start; }
   .title-card { width: min(520px, 100%); }
