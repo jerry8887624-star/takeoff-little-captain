@@ -6,13 +6,14 @@ import { createAudio } from './audio.js';
 import { loadAssets } from './load.js';
 import { buildWorld } from './world.js';
 import { createGame } from './game.js';
+import { isLite } from './lite.js';
 
 const root = document.querySelector('#app');
 const ui = createUI(root);
 const audio = createAudio();
 ui.setMuteLabel(audio.muted);
 
-const coarse = window.matchMedia('(pointer: coarse)').matches;
+const coarse = isLite();
 let game = null;
 
 const input = createInput(ui, {

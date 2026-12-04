@@ -72,7 +72,7 @@ export function addDecor(scene, { coarse = false } = {}) {
   trunkGeo.translate(0, 1.1, 0);
   const crownGeo = new THREE.ConeGeometry(2.2, 5.5, 7);
   crownGeo.translate(0, 4.4, 0);
-  const spots = treeSpots();
+  const spots = treeSpots().filter((_, i) => !coarse || i % 2 === 0);
   const trunkMat = new THREE.MeshLambertMaterial({ color: '#836047', flatShading: true });
   root.add(instanced(trunkGeo, trunkMat, spots.map((p) => ({ ...p, y: -0.05 })), { cast: !coarse }));
   GREEN.forEach((color, tone) => {
@@ -93,7 +93,7 @@ export function addDecor(scene, { coarse = false } = {}) {
 
   const clouds = new THREE.Group();
   const rand = rng(21);
-  const count = coarse ? 7 : 12;
+  const count = coarse ? 5 : 12;
   for (let i = 0; i < count; i += 1) {
     const cloud = makeCloud(rand);
     const a = (i / count) * Math.PI * 2 + rand() * 0.4;

@@ -14,6 +14,9 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   const bot = query.has('bot');
   const nocollide = query.get('nocollide') === '1';
   const debugLevel = Number(query.get('level'));
+  const debugWin = query.get('win') === '1';
+  const debugFinal = query.get('final') === '1';
+  const debugStars = Math.min(3, Math.max(1, Math.round(Number(query.get('stars')) || 3)));
 
   const sky = new THREE.Color(0xc5dff2);
   scene.background = sky;
@@ -137,6 +140,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   let strikes = 0;
   let cpIndex = 0;
   let cpBest = Infinity;
+  let cpInside = 0;
   let accuracySum = 0;
   let x = START.x;
   let z = START.z;
@@ -237,6 +241,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     strikes = 0;
     cpIndex = 0;
     cpBest = Infinity;
+    cpInside = 0;
     accuracySum = 0;
     run = 0;
     x = START.x;
@@ -365,8 +370,8 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
 
   function segmentSamples(seg) {
     const samples = [];
-    for (let i = 0; i <= 4; i += 1) {
-      const t = i / 4;
+    for (let i = 0; i <= 8; i += 1) {
+      const t = i / 8;
       samples.push({
         x: seg.ax + (seg.bx - seg.ax) * t,
         z: seg.az + (seg.bz - seg.az) * t,
@@ -411,8 +416,17 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     }
   }
 
-  function strike() {
+  /** Solid contact: always shove the plane out and bleed speed, even while invulnerable. */
+  function resolveContact() {
+    const hit = deepestHit(segment());
+    if (!hit) return null;
+    const impact = speed;
     pushOutOfColliders();
+    speed *= 0.6;
+    return { impact };
+  }
+
+  function strike() {
     strikes += 1;
     speed *= 0.35;
     invuln = 1.5;
@@ -516,19 +530,32 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     if (phase === 'play' && cpIndex < CHECKPOINTS.length) {
       const cp = CHECKPOINTS[cpIndex];
       const dist = Math.hypot(cp.x - x, cp.z - z);
-      if (dist <= cp.r) cpBest = Math.min(cpBest, dist);
-      else if (cpBest < Infinity) {
+      let pass = false;
+      if (dist <= cp.r) {
+        cpBest = Math.min(cpBest, dist);
+        // Dead-centre counts at once; stopping inside the ring for a moment also counts.
+        cpInside += dt;
+        if (dist <= 3 || (speed < 1.5 && cpInside > 0.6)) pass = true;
+      } else if (cpBest < Infinity) {
+        pass = true;
+      }
+      if (pass) {
         const acc = 1 - cpBest / cp.r;
         accuracySum += acc;
         run += Math.round(90 + acc * 80);
         cpIndex += 1;
         cpBest = Infinity;
+        cpInside = 0;
         audio.checkpoint();
       }
     }
 
     if (invuln > 0) invuln -= dt;
-    else if (!nocollide && phase === 'play' && deepestHit(segment())) strike();
+    if (!nocollide && phase === 'play') {
+      const contact = resolveContact();
+      // A slow nudge against a wall just stops the plane; only a real impact costs damage.
+      if (contact && invuln <= 0 && contact.impact > 1.8) strike();
+    }
 
     if (phase === 'play') {
       timeLeft -= dt;
@@ -753,8 +780,10 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   }
 
   function frame() {
-    const dt = Math.min(0.083, clock.getDelta());
+    const rawDt = clock.getDelta();
+    const dt = Math.min(0.083, rawDt);
     const t = clock.elapsedTime;
+    adaptQuality(rawDt);
     let control = null;
 
     if (phase === 'countdown') {
@@ -848,8 +877,53 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     }
   }
 
+  // Cheap auto-quality: if play stays under ~24 fps, drop resolution, then shadows.
+  let prCap = coarse ? 1.5 : 2;
+  let perfTime = 0;
+  let perfFrames = 0;
+  let perfStage = 0;
+  function adaptQuality(rawDt) {
+    if (perfStage >= 3 || document.hidden || (phase !== 'play' && phase !== 'countdown')) {
+      perfTime = 0;
+      perfFrames = 0;
+      return;
+    }
+    perfTime += rawDt;
+    perfFrames += 1;
+    if (perfTime < 3) return;
+    const fps = perfFrames / perfTime;
+    perfTime = 0;
+    perfFrames = 0;
+    if (fps >= 24) return;
+    if (perfStage === 0) {
+      perfStage = 1;
+      if (Math.min(window.devicePixelRatio || 1, prCap) > 1) {
+        prCap = 1;
+        resize();
+        return;
+      }
+    }
+    if (perfStage === 1) {
+      perfStage = 2;
+      if (renderer.shadowMap.enabled) {
+        renderer.shadowMap.enabled = false;
+        sun.castShadow = false;
+        scene.traverse((o) => {
+          if (!o.material) return;
+          for (const m of [].concat(o.material)) m.needsUpdate = true;
+        });
+        return;
+      }
+    }
+    if (perfStage === 2) {
+      perfStage = 3;
+      prCap = 0.75;
+      resize();
+    }
+  }
+
   function resize() {
-    const pr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
+    const pr = Math.min(window.devicePixelRatio || 1, prCap);
     renderer.setPixelRatio(pr);
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     touchOn();
@@ -858,6 +932,52 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   function startingLevel() {
     if (!Number.isFinite(debugLevel)) return 0;
     return Math.min(LEVELS.length, Math.max(1, Math.round(debugLevel))) - 1;
+  }
+
+  /** QA shortcut: ?win=1[&level=N][&stars=1..3] opens the level-complete screen, ?final=1 the total-stars screen. */
+  function jumpToEndScreen() {
+    const last = LEVELS.length - 1;
+    const lvl = debugFinal ? last : startingLevel();
+    const spec = LEVELS[lvl];
+    levelStars = [];
+    for (let i = 0; i <= lvl; i += 1) levelStars[i] = debugStars;
+    levelIndex = lvl;
+    strikes = debugStars === 1 ? 1 : 0;
+    cpIndex = CHECKPOINTS.length;
+    timeLeft = spec.time * (debugStars === 3 ? 0.4 : 0.1);
+    for (const slot of Object.values(world.traffic)) slot.obj.visible = false;
+    movers.length = 0;
+    applySky(lvl);
+    x = 0;
+    z = 175;
+    heading = 0;
+    speed = 36;
+    alt = 24;
+    pitch = 0.2;
+    rotating = true;
+    applyPose();
+    placeChaseCamera();
+    ui.setCallout(null);
+    ui.setHudVisible(true);
+    ui.setDamage(false);
+    bank = lvl * 1500;
+    pending = {
+      name: spec.name,
+      timeBonus: Math.round(timeLeft * 18),
+      accBonus: debugStars === 3 ? 240 : 150,
+      clean: strikes === 0 ? 350 : 0,
+      takeoffBonus: 500,
+      stars: debugStars,
+    };
+    run = pending.timeBonus + pending.accBonus + pending.clean + pending.takeoffBonus;
+    updateHud();
+    if (debugFinal) {
+      bank += run;
+      run = 0;
+      openWin();
+    } else {
+      openClear();
+    }
   }
 
   ui.on('#btn-start', () => {
@@ -931,6 +1051,8 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     get strikes() { return strikes; },
     get speed() { return speed; },
     get camY() { return camera.position.y; },
+    get boxes() { return world.boxes; },
+    place(px, pz, h = heading) { x = px; z = pz; heading = h; speed = 0; applyPose(); },
     get x() { return x; },
     get z() { return z; },
     get heading() { return heading; },
@@ -944,7 +1066,8 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     start() {
       showTitle();
       renderer.setAnimationLoop(frame);
-      if (bot) beginLevel(startingLevel());
+      if (debugWin || debugFinal) jumpToEndScreen();
+      else if (bot) beginLevel(startingLevel());
     },
     togglePause,
     touchAllowed() {
