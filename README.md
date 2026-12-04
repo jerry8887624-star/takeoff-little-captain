@@ -44,11 +44,27 @@ npm run preview
 
 ## 公開架站
 
-不需要後端，也不需要環境變數。
+不需要後端，也不需要環境變數。`vite.config.js` 的 `base` 是 `'./'`，GitHub Pages 專案站（`https://<帳號>.github.io/<repo>/`）和其他子路徑都能載到腳本、字型與 `models/`。
 
-- **Vercel**：把這個專案的 Git 遠端接上 Vercel，Framework 選 Vite，Build command 用 `npm run build`，Output directory 用 `dist`。
+### GitHub Pages
+
+`.github/workflows/pages.yml` 會在推上 `main` 時執行 `npm ci` 與 `npm run build`，再把 `dist/` 部署到 GitHub Pages。Pages 的來源要設成 **GitHub Actions**。
+
+在已登入 GitHub 的電腦上：
+
+```bash
+gh auth login
+gh repo create takeoff-little-captain --public --source=. --remote=github --push
+gh api --method POST /repos/<你的帳號>/takeoff-little-captain/pages -f build_type=workflow
+```
+
+網站會在 `https://<你的帳號>.github.io/takeoff-little-captain/`。權杖若用手建，需要能建立公開倉庫，並包含 `workflow`（才能推這個 Actions 檔）以及管理 Pages 的權限。
+
+### 其他靜態主機
+
+- **Vercel**：Framework 選 Vite，Build command 用 `npm run build`，Output directory 用 `dist`。
 - **Netlify / Cloudflare Pages**：同樣的 build 指令與 `dist` 輸出。
-- **任何靜態空間**：把 `dist/` 裡的全部檔案上傳即可，包含 `models/`。GitHub Pages、S3、學校的靜態目錄都可以。因為路徑是相對的，即使網址是 `https://example.com/games/takeoff/` 也能載入。
+- **任何靜態空間**：把 `dist/` 整份上傳，包含 `models/`。
 
 ## 素材與授權
 

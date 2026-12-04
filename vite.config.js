@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 
-// Relative base so the built site works at a domain root or any subpath.
+// Relative base. GitHub Pages project sites (https://<user>.github.io/<repo>/)
+// and any other subpath resolve ./assets and ./models without a hardcoded prefix.
 export default defineConfig({
   base: './',
   server: { host: '0.0.0.0', port: 47321, strictPort: true },
