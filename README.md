@@ -73,3 +73,14 @@ gh api --method POST /repos/<你的帳號>/takeoff-little-captain/pages -f build
 網格檔為 **CC BY 4.0**：可以在遊戲裡使用，散布時需要註明出處。本專案沒有附上 `.mjs` 原始程式。遊戲迴圈、操縱、鏡頭、碰撞與介面是這個專案自己寫的，Polyfork 不提供那些。
 
 完整檔名對照在 `src/load.js` 的 `ASSETS`。玩家駕駛的是 Business Jet（`business-jet-684611`）。
+
+## Test shortcuts (URL parameters)
+
+| Parameter | Effect |
+| --- | --- |
+| `?level=1..3` | Start on that flight |
+| `?nocollide=1` | Ignore collisions (checkpoints still count) |
+| `?win=1&level=N&stars=1..3` | Jump to the flight-complete screen |
+| `?final=1&stars=1..3` | Jump to the all-flights total-stars screen |
+| `?lite=1` / `?lite=0` | Force / disable the low-end render path (touch devices use it by default) |
+| `?bot` | Autopilot |

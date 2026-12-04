@@ -72,7 +72,7 @@ export function createUI(root) {
         <img class="banner" src="./art/title-banner.jpg" alt="" width="640" height="360">
         <p class="kicker">晴空航空 · 地面組</p>
         <h1>起飛吧！小機長</h1>
-        <p class="deck">你是今天的小機長。從機位把飛機滑到跑道，對準中線，準時起飛。</p>
+        <p class="deck"><span class="nb">你是今天的小機長。</span><span class="nb">從機位把飛機滑到跑道，</span><span class="nb">對準中線，</span><span class="nb">準時起飛。</span></p>
         <div class="actions">
           <button type="button" class="cta" id="btn-start"><img class="icon" src="${ICON}play.svg" alt="">開始飛行</button>
           <button type="button" class="ghost-btn" id="btn-help">怎麼玩</button>
