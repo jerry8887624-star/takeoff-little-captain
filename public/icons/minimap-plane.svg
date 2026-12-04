@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" role="img" aria-hidden="true">
+  <title>小地圖飛機標記</title>
+  <path d="M12 2.4 L13.35 10.1 L21.2 12.05 L21.2 13.55 L13.4 14.55 L13.55 19.1 L16.6 20.7 L16.6 21.6 L12 20.15 L7.4 21.6 L7.4 20.7 L10.45 19.1 L10.6 14.55 L2.8 13.55 L2.8 12.05 L10.65 10.1 Z" fill="#3e6495" stroke="#282f3f" stroke-width="1.15" stroke-linejoin="round"/>
+  <circle cx="12" cy="12.2" r="1.05" fill="#cbc852"/>
+</svg>

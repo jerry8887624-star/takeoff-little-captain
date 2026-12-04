@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TILES, cellsOf, TAXI_LINE, RUNWAY_LINE } from './course.js';
 import { instanceOf } from './load.js';
+import { addDecor } from './decor.js';
 
 const SPIN = new Set(['fan-l', 'fan-r', 'prop-l', 'prop-r', 'rotor-main', 'rotor-tail', 'beacon-head', 'radar-head']);
 const BOXES = new Set(['terminal', 'facade', 'lounge', 'bridge', 'tower', 'hangar', 'cargo', 'firestation', 'hotel', 'tank', 'radar']);
@@ -265,5 +266,7 @@ export function buildWorld(scene, assets) {
     traffic[key] = { obj, wheels, nose: assets[key].userData.noseYaw || 0, spin: 0 };
   }
 
-  return { boxes, circles, spinners, traffic, windsock, assets };
+  const decor = addDecor(scene, { coarse: window.matchMedia('(pointer: coarse)').matches });
+
+  return { boxes, circles, spinners, traffic, windsock, assets, decor };
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" role="img" aria-hidden="true">
+  <title>高度</title>
+  <path d="M5 18.5 L9.2 11.2 L12 15.1 L15.1 9.2 L19 18.5 Z" fill="#8baa52" stroke="#3a4d6b" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M12 16 V5.5" stroke="#3e6495" stroke-width="1.75" stroke-linecap="round"/>
+  <path d="M8.6 8.2 L12 4.6 L15.4 8.2" stroke="#3e6495" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>

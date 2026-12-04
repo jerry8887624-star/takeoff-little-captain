@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" role="img" aria-hidden="true">
+  <title>油門</title>
+  <rect x="8" y="2.5" width="8" height="19" rx="4" fill="#f5f3f4" stroke="#3a4d6b" stroke-width="1.75"/>
+  <rect x="9.25" y="8" width="5.5" height="12" rx="2.75" fill="#8fa5b1"/>
+  <rect x="9.25" y="14" width="5.5" height="6" rx="2.75" fill="#cbc852"/>
+  <circle cx="12" cy="8" r="2.4" fill="#3e6495" stroke="#282f3f" stroke-width="1.2"/>
+</svg>

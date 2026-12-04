@@ -156,6 +156,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   let lastSteer = 0;
   let puffAcc = 0;
   let pending = null;
+  let levelStars = [];
   let botNoted = false;
   let botClearWait = 0;
   let goBanner = 0;
@@ -318,6 +319,11 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       clean,
       takeoffBonus,
     };
+    const spec = LEVELS[levelIndex];
+    const timeFrac = Math.max(0, timeLeft) / spec.time;
+    // ★1 lift off, ★2 no damage, ★3 no damage + time left + accurate route
+    pending.stars = 1 + (strikes === 0 ? 1 : 0) + (strikes === 0 && timeFrac >= 0.25 && acc >= 0.55 ? 1 : 0);
+    levelStars[levelIndex] = pending.stars;
     phase = 'clearing';
     clearTimer = 1.2;
     audio.success();
@@ -330,6 +336,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     phase = 'clear';
     ui.fillClear({
       title: pending.name,
+      stars: pending.stars,
       last: levelIndex >= LEVELS.length - 1,
       rows: [
         ['時間獎勵', `+${pending.timeBonus}`],
@@ -346,7 +353,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
 
   function openWin() {
     phase = 'win';
-    ui.fillWin(bank);
+    ui.fillWin(bank, levelStars.reduce((a, b) => a + (b || 0), 0), LEVELS.length * 3);
     ui.show('win');
     ui.setHudVisible(false);
     touchOn();
@@ -557,6 +564,9 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       score: bank + run,
       speed: Math.round(Math.abs(speed) * 3.6),
       throttle: Math.round(input.peekThrottle() * 100),
+      alt: Math.round(alt),
+      hold: phase === 'play' && hazardAhead(),
+      rotate: phase === 'play' && rotating && alt < 20,
       checkpoint: `檢查點 ${Math.min(cpIndex, CHECKPOINTS.length)}／${CHECKPOINTS.length}`,
       hint: phase === 'countdown' ? '倒數結束就開始計時' : phase === 'clearing' ? '起飛了' : hintText(),
       guide,
@@ -663,50 +673,73 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     }
   }
 
+  const planeIcon = new Image();
+  planeIcon.src = './icons/minimap-plane.svg';
+
   function drawMap() {
     const g = ui.mapCtx;
     const w = ui.map.width;
     const h = ui.map.height;
     g.clearRect(0, 0, w, h);
-    g.fillStyle = '#1d2838';
+    g.fillStyle = '#8baa52';
     g.fillRect(0, 0, w, h);
     const goal = cpIndex < CHECKPOINTS.length ? CHECKPOINTS[cpIndex] : { x: 0, z: z + 50 };
     const reach = Math.max(78, Math.hypot(goal.x - x, goal.z - z) + 34);
     const scale = (w * 0.4) / reach;
     const X = (wx) => w / 2 + (wx - x) * scale;
     const Y = (wz) => h / 2 - (wz - z) * scale;
-    g.fillStyle = '#a7adb4';
     const pads = [
-      [-22, 22, -20, 220],
-      [-58, -42, -20, 104],
-      [-42, -22, -16, 0],
-      [-110, -58, 0, 108],
+      [-22, 22, -20, 220, '#575451'],
+      [-58, -42, -20, 104, '#7b787c'],
+      [-42, -22, -16, 0, '#7b787c'],
+      [-110, -58, 0, 108, '#dddbdc'],
     ];
     for (const pad of pads) {
+      g.fillStyle = pad[4];
       g.fillRect(X(pad[0]), Y(pad[3]), (pad[1] - pad[0]) * scale, (pad[3] - pad[2]) * scale);
     }
+    g.strokeStyle = '#f5f3f4';
+    g.lineWidth = Math.max(1.5, scale * 0.8);
+    g.setLineDash([scale * 6, scale * 5]);
+    g.beginPath();
+    g.moveTo(X(0), Y(-14));
+    g.lineTo(X(0), Y(218));
+    g.stroke();
+    g.setLineDash([]);
     CHECKPOINTS.forEach((cp, index) => {
       g.beginPath();
-      g.fillStyle = index < cpIndex ? '#8fbf6a' : index === cpIndex ? '#f0c14a' : 'rgba(240,193,74,0.4)';
-      g.arc(X(cp.x), Y(cp.z), index === cpIndex ? 6 : 3.5, 0, Math.PI * 2);
+      g.fillStyle = index < cpIndex ? '#f5f3f4' : index === cpIndex ? '#cbc852' : 'rgba(203,200,82,0.55)';
+      g.arc(X(cp.x), Y(cp.z), index === cpIndex ? 8 : 5, 0, Math.PI * 2);
       g.fill();
+      if (index === cpIndex) {
+        g.lineWidth = 3;
+        g.strokeStyle = '#9b855d';
+        g.stroke();
+      }
     });
-    g.fillStyle = '#e15a3a';
+    g.fillStyle = '#b94c34';
+    g.strokeStyle = '#f5f3f4';
+    g.lineWidth = 2;
     for (const mover of movers) {
       g.beginPath();
-      g.arc(X(mover.slot.obj.position.x), Y(mover.slot.obj.position.z), 4.5, 0, Math.PI * 2);
+      g.arc(X(mover.slot.obj.position.x), Y(mover.slot.obj.position.z), 6, 0, Math.PI * 2);
       g.fill();
+      g.stroke();
     }
     g.save();
     g.translate(X(x), Y(z));
     g.rotate(-heading);
-    g.fillStyle = '#f6f3ec';
-    g.beginPath();
-    g.moveTo(0, -9);
-    g.lineTo(6, 7);
-    g.lineTo(-6, 7);
-    g.closePath();
-    g.fill();
+    if (planeIcon.complete && planeIcon.naturalWidth) {
+      g.drawImage(planeIcon, -17, -17, 34, 34);
+    } else {
+      g.fillStyle = '#3e6495';
+      g.beginPath();
+      g.moveTo(0, -12);
+      g.lineTo(9, 10);
+      g.lineTo(-9, 10);
+      g.closePath();
+      g.fill();
+    }
     g.restore();
   }
 
@@ -767,6 +800,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     }
     const sock = world.windsock?.getObjectByName('sock-frame');
     if (sock) sock.rotation.z = Math.sin(t * 1.4) * 0.4;
+    world.decor?.update(t);
 
     applyPose();
     updateCraft(dt, control);
@@ -828,6 +862,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
 
   ui.on('#btn-start', () => {
     bank = 0;
+    levelStars = [];
     beginLevel(startingLevel());
   });
   ui.on('#btn-help', () => {
@@ -849,6 +884,10 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     ui.setMuteLabel(audio.toggle());
   });
   ui.on('#btn-pause', () => togglePause());
+  ui.on('#hud-sound', () => {
+    audio.resume();
+    ui.setMuteLabel(audio.toggle());
+  });
   ui.on('#btn-resume', () => togglePause());
   ui.on('#btn-pause-help', () => {
     helpFrom = 'pause';
@@ -864,6 +903,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   });
   ui.on('#btn-win-again', () => {
     bank = 0;
+    levelStars = [];
     beginLevel(0);
   });
   ui.on('#btn-win-title', () => showTitle());
@@ -891,6 +931,9 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     get strikes() { return strikes; },
     get speed() { return speed; },
     get camY() { return camera.position.y; },
+    get x() { return x; },
+    get z() { return z; },
+    get heading() { return heading; },
   };
 
   resize();
