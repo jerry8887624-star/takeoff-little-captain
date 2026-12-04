@@ -8,6 +8,7 @@ export function createUI(root) {
           <div class="kicker" id="hud-kicker">晴空航空</div>
           <div class="level" id="hud-level">晨間離場</div>
           <div class="meta" id="hud-meta">QK128 · 機位 B1 → 跑道 36</div>
+          <div class="cp" id="hud-cp">檢查點 0/6</div>
         </div>
         <div class="timer-wrap">
           <div class="timer" id="hud-time">1:00.0</div>
@@ -33,7 +34,6 @@ export function createUI(root) {
         <i id="hud-guide" class="chev"></i>
         <span id="hud-hint-text">跟著黃線，依序通過檢查點</span>
       </div>
-      <div class="cp" id="hud-cp">檢查點 0/6</div>
     </div>
     <div id="callout" hidden>
       <div id="callout-num">3</div>
@@ -82,10 +82,10 @@ export function createUI(root) {
         <ul class="help">
           <li>桌機：A / D 或 ← → 轉彎，W 或 ↑ 加油門，S 或 ↓ 收油門，空白鍵煞車。M 切換音效，Esc 暫停。</li>
           <li>手機：左側轉向盤，右側油門拉桿，紅色按鈕是煞車。油門會停在你放開的位置。</li>
-          <li>跟著黃色檢查點走。離開鋪面會變慢，停太久算一次受損。</li>
-          <li>進跑道後把機頭對準中線，油門推滿，直到離地。</li>
-          <li>撞到車輛、飛機或建築會受損。三次受損，或時間到，航班就取消。</li>
-          <li>越快、越貼近檢查點、全程沒有受損，分數越高。一共三個航班。</li>
+          <li>跟著黃色檢查點走。離開鋪面只會變慢，不受損。燈、錐子這類小東西也不算撞擊。</li>
+          <li>倒數結束就開始計時，不用等你推油門。進跑道後對準中線，油門推滿直到離地。</li>
+          <li>只有飛機、車輛和建築會受損，一次撞擊後約 1.5 秒不會再扣。三次受損，或時間到，本關失敗。</li>
+          <li>通過檢查點就先記在本關分數，撞機不扣分。成功起飛才把時間、準確度和無傷獎勵加進總分。失敗或重試，本關分數不保留。</li>
         </ul>
         <div class="actions">
           <button type="button" class="btn" id="btn-help-back">返回</button>

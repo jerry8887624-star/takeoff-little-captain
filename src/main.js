@@ -40,6 +40,7 @@ function makeRenderer(canvas) {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.shadowMap.enabled = !coarse;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.debug.checkShaderErrors = false;
   return renderer;
 }
 

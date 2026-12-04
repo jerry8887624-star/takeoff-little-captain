@@ -3,15 +3,17 @@ import {
   START, CHECKPOINTS, LEVELS, TRAFFIC, onPavement, onRunway, wrapAngle,
 } from './course.js';
 import { formatTime, wantsTouch } from './ui.js';
+import { yawRate, smoothSteer, taxiCap, pointExit, segmentExitCircle } from './handling.js';
 
 const ROTATE_SPEED = 34;
-const TAXI_MAX = 14.5;
-const BODY = 2.15;
 const WING = 6.15;
 const FUSE_HALF = 7.2;
 
 export function createGame({ renderer, scene, camera, world, assets, ui, input, audio, coarse }) {
-  const bot = new URLSearchParams(location.search).has('bot');
+  const query = new URLSearchParams(location.search);
+  const bot = query.has('bot');
+  const nocollide = query.get('nocollide') === '1';
+  const debugLevel = Number(query.get('level'));
 
   const sky = new THREE.Color(0xc5dff2);
   scene.background = sky;
@@ -143,8 +145,8 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   let alt = 0;
   let pitch = 0;
   let rotating = false;
-  let offTime = 0;
   let invuln = 0;
+  let appliedSteer = 0;
   let flash = 0;
   let shake = 0;
   let countdown = 0;
@@ -243,7 +245,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     alt = 0;
     pitch = 0;
     rotating = false;
-    offTime = 0;
+    appliedSteer = 0;
     invuln = 0;
     flash = 0;
     countdown = 3;
@@ -254,10 +256,11 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     resetMovers(spec);
     applySky(index);
     applyPose();
+    placeChaseCamera();
     phase = 'countdown';
     ui.show(null);
     ui.setHudVisible(true);
-    ui.setCallout('3', spec.brief);
+    ui.setCallout('3', '倒數結束就開始計時');
     touchOn();
     audio.resume();
     clock.getDelta();
@@ -286,12 +289,15 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
 
   function fail(reason) {
     if (phase !== 'play') return;
+    updateHud();
     phase = 'fail';
     audio.fail();
     ui.setCallout(null);
     ui.fillFail(reason, [
-      ['本局分數', String(run)],
-      ['已完成累計', String(bank)],
+      ['受損', `${strikes}／3`],
+      ['本關分數', String(run)],
+      ['已計入總分', String(bank)],
+      ['失敗說明', '本關分數不保留'],
     ]);
     ui.show('fail');
     touchOn();
@@ -350,47 +356,59 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     }
   }
 
-  function distToSeg(px, pz, seg) {
-    const abx = seg.bx - seg.ax;
-    const abz = seg.bz - seg.az;
-    const ab2 = abx * abx + abz * abz || 1;
-    let t = ((px - seg.ax) * abx + (pz - seg.az) * abz) / ab2;
-    t = Math.max(0, Math.min(1, t));
-    return Math.hypot(px - (seg.ax + abx * t), pz - (seg.az + abz * t));
-  }
-
-  function blocked(seg) {
-    if (alt > 9) return false;
+  function segmentSamples(seg) {
+    const samples = [];
     for (let i = 0; i <= 4; i += 1) {
       const t = i / 4;
-      const px = seg.ax + (seg.bx - seg.ax) * t;
-      const pz = seg.az + (seg.bz - seg.az) * t;
+      samples.push({
+        x: seg.ax + (seg.bx - seg.ax) * t,
+        z: seg.az + (seg.bz - seg.az) * t,
+      });
+    }
+    return samples;
+  }
+
+  /** Deepest overlap with a building, parked aircraft, or moving vehicle. Lights and cones are not in this list. */
+  function deepestHit(seg) {
+    if (alt > 9) return null;
+    let worst = null;
+    const consider = (hit) => {
+      if (hit && (!worst || hit.pen > worst.pen)) worst = hit;
+    };
+    for (const sample of segmentSamples(seg)) {
       for (const box of world.boxes) {
         if (alt > box.h) continue;
-        if (px >= box.minX - BODY && px <= box.maxX + BODY && pz >= box.minZ - BODY && pz <= box.maxZ + BODY) {
-          return true;
-        }
+        consider(pointExit(sample.x, sample.z, box, 0.35));
       }
     }
     for (const circle of world.circles) {
       if (alt > circle.h) continue;
-      if (distToSeg(circle.x, circle.z, seg) < circle.r + BODY) return true;
+      consider(segmentExitCircle(seg.ax, seg.az, seg.bx, seg.bz, circle.x, circle.z, circle.r + 0.4));
     }
     for (const mover of movers) {
-      const px = mover.slot.obj.position.x;
-      const pz = mover.slot.obj.position.z;
-      if (distToSeg(px, pz, seg) < mover.r + WING) return true;
+      consider(segmentExitCircle(
+        seg.ax, seg.az, seg.bx, seg.bz,
+        mover.slot.obj.position.x, mover.slot.obj.position.z,
+        mover.r + WING,
+      ));
     }
-    return false;
+    return worst;
+  }
+
+  function pushOutOfColliders() {
+    for (let step = 0; step < 6; step += 1) {
+      const hit = deepestHit(segment());
+      if (!hit) return;
+      x += hit.nx * (hit.pen + 0.85);
+      z += hit.nz * (hit.pen + 0.85);
+    }
   }
 
   function strike() {
+    pushOutOfColliders();
     strikes += 1;
-    run = Math.max(0, run - 150);
-    speed *= 0.3;
-    x -= Math.sin(heading) * 2.4;
-    z -= Math.cos(heading) * 2.4;
-    invuln = 1.45;
+    speed *= 0.35;
+    invuln = 1.5;
     flash = 0.42;
     shake = 0.38;
     audio.hit();
@@ -458,23 +476,22 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   }
 
   function updatePlay(dt, control) {
-    lastSteer = control.steer;
-    const authority = 0.42 + Math.min(1, speed / 3.5) * 1.25;
-    const fast = 1 - Math.min(0.6, speed / 58);
-    heading = wrapAngle(heading + control.steer * authority * fast * dt);
+    appliedSteer = smoothSteer(appliedSteer, control.steer, dt);
+    lastSteer = appliedSteer;
+    heading = wrapAngle(heading + appliedSteer * yawRate(speed) * dt);
 
     const paved = onPavement(x, z);
     const cpDone = cpIndex >= CHECKPOINTS.length;
     const aligned = Math.abs(wrapAngle(heading)) < 0.32 && Math.abs(x) < 13;
     const rolling = cpDone && onRunway(x, z) && aligned;
-    let maxSpeed = paved ? TAXI_MAX : 4.5;
-    if (rolling || alt > 1) maxSpeed = 66;
+    let maxSpeed = rolling || alt > 1 ? 66 : taxiCap(control.throttle);
+    if (alt < 1.2 && !paved) maxSpeed = Math.min(maxSpeed, 3.2);
+    if (control.brake) maxSpeed = 0;
 
-    let accel = control.throttle * 8.4 - speed * 0.04;
-    if (control.brake) accel -= 20;
-    if (speed > maxSpeed) accel -= 12;
+    let accel = (rolling || alt > 1 ? 8.2 : 4.8) * control.throttle - speed * 0.12;
+    if (control.brake) accel -= 18;
     speed = Math.max(0, Math.min(72, speed + accel * dt));
-    if (!rolling && alt < 1 && speed > maxSpeed) speed += (maxSpeed - speed) * Math.min(1, dt * 4);
+    if (!rolling && alt < 1 && speed > maxSpeed) speed = Math.max(maxSpeed, speed - 10 * dt);
 
     x += Math.sin(heading) * speed * dt;
     z += Math.cos(heading) * speed * dt;
@@ -487,16 +504,6 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       alt = Math.max(0, alt - 9 * dt);
       const noseUp = rolling ? Math.max(0, (speed - (ROTATE_SPEED - 8)) / 36) : 0;
       pitch += (noseUp - pitch) * Math.min(1, dt * 3);
-    }
-
-    if (alt < 1.2 && !onPavement(x, z)) {
-      offTime += dt;
-      if (offTime > 2.5 && invuln <= 0 && phase === 'play') {
-        offTime = 0;
-        strike();
-      }
-    } else {
-      offTime = Math.max(0, offTime - dt);
     }
 
     if (phase === 'play' && cpIndex < CHECKPOINTS.length) {
@@ -514,7 +521,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     }
 
     if (invuln > 0) invuln -= dt;
-    else if (phase === 'play' && blocked(segment())) strike();
+    else if (!nocollide && phase === 'play' && deepestHit(segment())) strike();
 
     if (phase === 'play') {
       timeLeft -= dt;
@@ -551,7 +558,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       speed: Math.round(Math.abs(speed) * 3.6),
       throttle: Math.round(input.peekThrottle() * 100),
       checkpoint: `檢查點 ${Math.min(cpIndex, CHECKPOINTS.length)}／${CHECKPOINTS.length}`,
-      hint: phase === 'countdown' ? spec.brief : phase === 'clearing' ? '起飛了' : hintText(),
+      hint: phase === 'countdown' ? '倒數結束就開始計時' : phase === 'clearing' ? '起飛了' : hintText(),
       guide,
       guideHidden: phase !== 'play',
       strikes,
@@ -568,6 +575,16 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       item.torus.scale.setScalar(scale);
       item.label.visible = state !== 'done';
     });
+  }
+
+  function placeChaseCamera() {
+    const fx = Math.sin(heading);
+    const fz = Math.cos(heading);
+    desired.set(x - fx * 24, alt + 18, z - fz * 24);
+    desiredLook.set(x + fx * 12, alt + 2.4, z + fz * 12);
+    camera.position.copy(desired);
+    look.copy(desiredLook);
+    camera.lookAt(look);
   }
 
   function updateCamera(dt) {
@@ -710,7 +727,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     if (phase === 'countdown') {
       countdown -= dt;
       const spec = LEVELS[levelIndex];
-      if (countdown > 0) ui.setCallout(String(Math.max(1, Math.ceil(countdown))), '');
+      if (countdown > 0) ui.setCallout(String(Math.max(1, Math.ceil(countdown))), '倒數結束就開始計時');
       if (countdown <= 0) {
         phase = 'play';
         goBanner = 0.85;
@@ -804,9 +821,14 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     touchOn();
   }
 
+  function startingLevel() {
+    if (!Number.isFinite(debugLevel)) return 0;
+    return Math.min(LEVELS.length, Math.max(1, Math.round(debugLevel))) - 1;
+  }
+
   ui.on('#btn-start', () => {
     bank = 0;
-    beginLevel(0);
+    beginLevel(startingLevel());
   });
   ui.on('#btn-help', () => {
     helpFrom = phase === 'pause' ? 'pause' : 'title';
@@ -868,6 +890,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     get alt() { return alt; },
     get strikes() { return strikes; },
     get speed() { return speed; },
+    get camY() { return camera.position.y; },
   };
 
   resize();
@@ -878,7 +901,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     start() {
       showTitle();
       renderer.setAnimationLoop(frame);
-      if (bot) beginLevel(0);
+      if (bot) beginLevel(startingLevel());
     },
     togglePause,
     touchAllowed() {

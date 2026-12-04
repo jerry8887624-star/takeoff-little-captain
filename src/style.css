@@ -75,7 +75,7 @@ button, canvas { font-family: inherit; }
 #hud {
   position: absolute;
   inset: 0;
-  z-index: 4;
+  z-index: 7;
   pointer-events: none;
   color: var(--paper);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -128,7 +128,7 @@ button, canvas { font-family: inherit; }
 }
 #map {
   position: absolute;
-  top: calc(92px + env(safe-area-inset-top));
+  top: calc(132px + env(safe-area-inset-top));
   left: calc(14px + env(safe-area-inset-left));
   width: 132px;
   height: 132px;
@@ -180,13 +180,12 @@ button, canvas { font-family: inherit; }
   flex: none;
 }
 .cp {
-  position: absolute;
-  top: calc(96px + env(safe-area-inset-top));
-  right: calc(14px + env(safe-area-inset-right));
+  display: inline-block;
+  margin-top: 6px;
   background: rgba(18, 26, 38, 0.55);
   border-radius: 999px;
-  padding: 6px 10px;
-  font-size: 0.85rem;
+  padding: 4px 10px;
+  font-size: 0.82rem;
   border: 1px solid var(--line);
 }
 #callout {
@@ -380,19 +379,16 @@ body.show-touch .speed {
   bottom: calc(28px + env(safe-area-inset-bottom));
 }
 body.show-touch .hint {
-  bottom: auto;
-  top: calc(104px + env(safe-area-inset-top));
-  max-width: calc(100% - 28px);
+  top: auto;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  max-width: min(220px, 46vw);
 }
 body.show-touch #map {
-  top: auto;
-  left: calc(14px + env(safe-area-inset-left));
-  bottom: calc(196px + env(safe-area-inset-bottom));
-}
-body.show-touch .cp {
-  top: calc(148px + env(safe-area-inset-top));
-  right: auto;
-  left: calc(14px + env(safe-area-inset-left));
+  top: calc(118px + env(safe-area-inset-top));
+  left: calc(12px + env(safe-area-inset-left));
+  bottom: auto;
+  width: 84px;
+  height: 84px;
 }
 
 @media (max-width: 720px) {
@@ -405,18 +401,42 @@ body.show-touch .cp {
   .readout b { font-size: 1.1rem; }
 }
 @media (max-height: 520px) {
-  .stick { width: 96px; height: 96px; }
-  .stick-knob { width: 40px; height: 40px; }
-  .throttle { height: 96px; }
-  .brake { height: 40px; }
-  .right-controls { width: 68px; }
-  body.show-touch .speed { left: calc(120px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); }
-  body.show-touch #map { bottom: calc(124px + env(safe-area-inset-bottom)); }
-  body.show-touch .hint { top: calc(86px + env(safe-area-inset-top)); }
-  #map { width: 84px; height: 84px; }
-  .card h1 { font-size: 1.45rem; }
-  .deck { margin-bottom: 8px; }
-  #overlay { align-items: center; }
+  .meta { display: none; }
+  .stick { width: 88px; height: 88px; }
+  .stick-knob { width: 36px; height: 36px; }
+  .throttle { height: 84px; }
+  .brake { height: 36px; font-size: 0.9rem; }
+  .right-controls { width: 64px; }
+  #map { display: none; }
+  .speed, body.show-touch .speed {
+    top: auto;
+    bottom: calc(108px + env(safe-area-inset-bottom));
+    left: calc(12px + env(safe-area-inset-left));
+    right: auto;
+    transform: none;
+    min-width: 0;
+    padding: 2px 8px;
+  }
+  .speed b { font-size: 0.95rem; }
+  .throttle-read { display: none; }
+  .hint, body.show-touch .hint {
+    top: auto;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    max-width: min(240px, 42vw);
+  }
+  #callout-num { font-size: 2.8rem; }
+  #overlay:has([data-screen="title"]:not([hidden])),
+  #overlay:has([data-screen="loading"]:not([hidden])) {
+    align-items: end;
+    justify-items: center;
+  }
+  [data-screen="title"] {
+    width: min(680px, 100%);
+    padding: 8px 12px 10px;
+  }
+  [data-screen="title"] h1 { font-size: 1.25rem; margin: 0 0 4px; }
+  [data-screen="title"] .deck,
+  [data-screen="title"] .fine { display: none; }
 }
 @media (min-width: 980px) and (min-height: 640px) {
   #overlay:has([data-screen="title"]:not([hidden])) { align-items: end; justify-items: start; }
