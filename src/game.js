@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  START, CHECKPOINTS, LEVELS, TRAFFIC, onPavement, onRunway, wrapAngle,
+  START, CHECKPOINTS, LEVELS, TRAFFIC, onPavement, onRunway, wrapAngle, clampInBounds,
 } from './course.js';
 import { formatTime, wantsTouch } from './ui.js';
 import { yawRate, smoothSteer, taxiCap, pointExit, segmentExitCircle } from './handling.js';
@@ -150,6 +150,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   let pitch = 0;
   let rotating = false;
   let invuln = 0;
+  let pressLatch = 0;
   let appliedSteer = 0;
   let flash = 0;
   let shake = 0;
@@ -253,6 +254,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     rotating = false;
     appliedSteer = 0;
     invuln = 0;
+    pressLatch = 0;
     flash = 0;
     countdown = 3;
     goBanner = 0;
@@ -353,6 +355,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     });
     ui.show('clear');
     ui.setCallout(null);
+    updateHud();
     touchOn();
   }
 
@@ -416,14 +419,21 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     }
   }
 
-  /** Solid contact: always shove the plane out and bleed speed, even while invulnerable. */
-  function resolveContact() {
+  /** Solid contact: always shove the plane out. Damage only on a fresh, fast first contact. */
+  function resolveContact(dt) {
     const hit = deepestHit(segment());
-    if (!hit) return null;
-    const impact = speed;
+    if (!hit) {
+      pressLatch = Math.max(0, pressLatch - dt);
+      return null;
+    }
+    const fx = Math.sin(heading);
+    const fz = Math.cos(heading);
+    const closing = Math.max(0, -(fx * hit.nx + fz * hit.nz) * speed);
+    const first = pressLatch <= 0;
     pushOutOfColliders();
-    speed *= 0.6;
-    return { impact };
+    speed *= first ? 0.45 : 0.15;
+    pressLatch = 0.6;
+    return { closing, first };
   }
 
   function strike() {
@@ -516,6 +526,14 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
 
     x += Math.sin(heading) * speed * dt;
     z += Math.cos(heading) * speed * dt;
+    if (alt < 8) {
+      const held = clampInBounds(x, z);
+      if (held.hit) {
+        x = held.x;
+        z = held.z;
+        speed *= 0.5;
+      }
+    }
 
     if (rolling && control.throttle > 0.86 && speed >= ROTATE_SPEED) rotating = true;
     if (rotating) {
@@ -552,9 +570,9 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
 
     if (invuln > 0) invuln -= dt;
     if (!nocollide && phase === 'play') {
-      const contact = resolveContact();
-      // A slow nudge against a wall just stops the plane; only a real impact costs damage.
-      if (contact && invuln <= 0 && contact.impact > 1.8) strike();
+      const contact = resolveContact(dt);
+      // Only a fresh hit above ~4 m/s counts. Holding throttle against a wall never adds more hits.
+      if (contact && contact.first && contact.closing > 4 && invuln <= 0) strike();
     }
 
     if (phase === 'play') {
@@ -596,9 +614,11 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       rotate: phase === 'play' && rotating && alt < 20,
       checkpoint: `檢查點 ${Math.min(cpIndex, CHECKPOINTS.length)}／${CHECKPOINTS.length}`,
       hint: phase === 'countdown' ? '倒數結束就開始計時' : phase === 'clearing' ? '起飛了' : hintText(),
+      hideHint: phase === 'clear' || phase === 'fail' || phase === 'win',
       guide,
       guideHidden: phase !== 'play',
       strikes,
+      stars: phase === 'clear' && pending ? pending.stars : undefined,
     });
   }
 
@@ -1052,7 +1072,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     get speed() { return speed; },
     get camY() { return camera.position.y; },
     get boxes() { return world.boxes; },
-    place(px, pz, h = heading) { x = px; z = pz; heading = h; speed = 0; applyPose(); },
+    place(px, pz, h = heading, v = 0) { x = px; z = pz; heading = h; speed = v; applyPose(); },
     get x() { return x; },
     get z() { return z; },
     get heading() { return heading; },

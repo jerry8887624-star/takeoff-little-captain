@@ -91,6 +91,15 @@ export function onRunway(x, z) {
   return x >= -20.5 && x <= 20.5 && z >= -14 && z <= 222;
 }
 
+/** Soft playable limit. Encloses pavement, buildings and the fence, not the whole grass field. */
+export const BOUNDS = { minX: -200, maxX: 180, minZ: -100, maxZ: 300 };
+
+export function clampInBounds(x, z) {
+  const cx = Math.min(BOUNDS.maxX, Math.max(BOUNDS.minX, x));
+  const cz = Math.min(BOUNDS.maxZ, Math.max(BOUNDS.minZ, z));
+  return { x: cx, z: cz, hit: cx !== x || cz !== z };
+}
+
 export function wrapAngle(a) {
   return Math.atan2(Math.sin(a), Math.cos(a));
 }

@@ -8,10 +8,13 @@ export function createUI(root) {
       <div class="hud-top">
         <div class="hud-left">
           <button type="button" class="icon-btn" id="btn-pause" aria-label="暫停"><img class="icon" src="${ICON}pause.svg" alt=""></button>
-          <div class="flight-chip">
-            <b id="hud-level">晨間離場</b>
-            <span id="hud-meta">QK128 · 機位 B1 → 跑道 36</span>
-            <div class="strikes" id="hud-strikes" aria-label="受損"></div>
+          <div class="flight-cluster">
+            <div class="flight-chip">
+              <b id="hud-level">晨間離場</b>
+              <span id="hud-meta">QK128 · 機位 B1 → 跑道 36</span>
+              <div class="strikes" id="hud-strikes" aria-label="受損"></div>
+            </div>
+            <div class="cp-chip" id="hud-cp"><img src="${ICON}success-gate.svg" alt=""><span id="hud-cp-text">檢查點 0／6</span></div>
           </div>
         </div>
         <div id="hud-hint" class="clearance is-go" role="status">
@@ -24,7 +27,6 @@ export function createUI(root) {
           <button type="button" class="icon-btn" id="hud-sound" aria-label="音效"><img class="icon" id="hud-sound-icon" src="${ICON}sound-on.svg" alt=""></button>
         </div>
       </div>
-      <div class="cp-chip" id="hud-cp"><img src="${ICON}success-gate.svg" alt=""><span id="hud-cp-text">檢查點 0／6</span></div>
       <div class="hud-bottom">
         <div class="minimap">
           <canvas id="map" width="256" height="256" aria-hidden="true"></canvas>
@@ -88,7 +90,7 @@ export function createUI(root) {
           <li>手機：左側轉向盤，右側油門拉桿，紅色按鈕是煞車。油門會停在你放開的位置。</li>
           <li>跟著黃色檢查點走。離開鋪面只會變慢，不受損。燈、錐子這類小東西也不算撞擊。</li>
           <li>倒數結束就開始計時，不用等你推油門。進跑道後對準中線，油門推滿直到離地。</li>
-          <li>只有飛機、車輛和建築會受損，一次撞擊後約 1.5 秒不會再扣。三次受損，或時間到，本關失敗。</li>
+          <li>只有飛機、車輛和建築會受損。只有較重的撞擊會扣一次；一直貼著牆推油門不會再扣。三次受損，或時間到，本關失敗。</li>
           <li>通過檢查點就先記在本關分數，撞機不扣分。成功起飛才把時間、準確度和無傷獎勵加進總分。失敗或重試，本關分數不保留。</li>
           <li>星星：成功起飛 1 顆；沒有受損再 1 顆；沒受損、時間還剩 25% 以上、路線夠準再 1 顆。</li>
         </ul>
@@ -117,8 +119,8 @@ export function createUI(root) {
       </section>
       <section class="card result" data-screen="win" hidden>
         <p class="kicker">晴空航空</p>
-        <h1>三班都準時離場</h1>
-        <p class="deck">今天的小機長，就是你。</p>
+        <h1 id="win-title">三班都準時離場</h1>
+        <p class="deck" id="win-deck">今天的小機長，就是你。</p>
         <div class="stars big" id="win-stars" aria-label="星等"></div>
         <p class="big-score" id="win-score">0</p>
         <div class="actions">
@@ -223,7 +225,17 @@ export function createUI(root) {
         icoEl.src = `${ICON}${icon}.svg`;
       }
       q('#hud-rotate').hidden = !info.rotate;
-      [...strikes.children].forEach((pip, i) => pip.classList.toggle('used', i < info.strikes));
+      q('#hud-hint').hidden = !!info.hideHint;
+      const starMode = Number.isFinite(info.stars);
+      strikes.classList.toggle('as-stars', starMode);
+      strikes.setAttribute('aria-label', starMode ? '本關星星' : '受損');
+      const filled = starMode ? info.stars : info.strikes;
+      [...strikes.children].forEach((pip, i) => {
+        pip.classList.toggle('used', i < filled);
+        pip.style.backgroundImage = starMode
+          ? `url(${ICON}${i < filled ? 'star' : 'star-empty'}.svg)`
+          : '';
+      });
     },
     setDamage(on) {
       q('#damage').classList.toggle('on', on);
@@ -236,6 +248,17 @@ export function createUI(root) {
       q('#btn-next').textContent = last ? '查看總成績' : '下一關';
     },
     fillWin(score, stars, maxStars) {
+      let title = '三班都起飛了';
+      let deck = '辛苦了，小機長。下次再挑戰更多星星吧！';
+      if (stars >= maxStars) {
+        title = '三班都準時離場';
+        deck = '今天的小機長，就是你。滿分喔！';
+      } else if (stars >= 6) {
+        title = '飛得真漂亮';
+        deck = '好多星星喔！再練習一下，下次就可以全滿了。';
+      }
+      q('#win-title').textContent = title;
+      q('#win-deck').textContent = deck;
       q('#win-score').textContent = `總分 ${score}`;
       q('#win-stars').innerHTML = `${starsHtml(Math.min(3, Math.round((stars / maxStars) * 3)))}<small>${stars}／${maxStars} 顆星</small>`;
     },
