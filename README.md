@@ -97,7 +97,7 @@ gh api --method POST /repos/<你的帳號>/takeoff-little-captain/pages -f build
 | `?spawn=tower` | Start on the runway about 30 m from the control tower, facing it |
 | `?spawn=truck` | Start on the taxiway, beside the service road |
 | `?spawn=bump` | Face the parked airliner. The plane stays still until the throttle is pushed, then one hit. Does not save |
-| `?spawn=busbump` | Use with `?level=4` (level 4 is chosen if `?level=` is omitted). The bus waits across the nose. Throttle hits it at once: one heart, a push back, no third star. Does not save |
+| `?spawn=busbump` | Use with `?level=4` (level 4 is chosen if `?level=` is omitted). The bus waits across the nose. Throttle hits it at once, then the bus drives away. One heart, a push back, no third star. Does not save |
 | `?spawn=sky` | Start airborne, aimed at the first cloud ring (`?level=5` or `6`) |
 | `?spawn=land` | Start on short final for the landing flight (`?level=7`) |
 

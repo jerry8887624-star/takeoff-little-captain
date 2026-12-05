@@ -175,6 +175,8 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   let brakeHold = 0;
   let drove = true;
   let coach = 0;
+  let coachKind = '';
+  let hurtLock = 0;
   let hullGap = Infinity;
   let offRoad = 0;
   let airMode = false;
@@ -184,6 +186,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   let goClock = 0;
   let rollout = 0;
   let bumps = 0;
+  let hearts = 3;
   let elapsed = 0;
   let travel = 0;
   let travelX = START.x;
@@ -305,6 +308,8 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
         from: def.from,
         to: def.to,
         speed: item.speed,
+        cruise: item.speed,
+        side: 0,
         r: def.r,
         len: Math.hypot(def.to.x - def.from.x, def.to.z - def.from.z),
         t: 0,
@@ -398,6 +403,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     levelIndex = index;
     const spec = LEVELS[index];
     bumps = 0;
+    hearts = 3;
     picked = 0;
     ringIndex = 0;
     ringsPassed = 0;
@@ -413,6 +419,8 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     brakeHold = 0;
     drove = spawnName !== 'bump' && spawnName !== 'busbump';
     coach = 0;
+    coachKind = '';
+    hurtLock = 0;
     hullGap = Infinity;
     offRoad = 0;
     airMode = false;
@@ -450,8 +458,14 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     if (spawn?.busUnit != null) {
       const bus = movers.find((item) => item.id === 'bus');
       if (bus) {
+        if (spawn.busFrom && spawn.busTo) {
+          bus.from = spawn.busFrom;
+          bus.to = spawn.busTo;
+          bus.len = Math.hypot(spawn.busTo.x - spawn.busFrom.x, spawn.busTo.z - spawn.busFrom.z);
+        }
         bus.released = true;
         bus.t = Math.max(0, Math.min(1, spawn.busUnit)) * bus.len;
+        // Wait across the nose so the first throttle push connects, then drive off.
         if (spawn.busFreeze) bus.speed = 0;
         placeMover(bus);
       }
@@ -793,20 +807,34 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     haveApart = true;
     clearTime = 0;
     separateHulls();
-    if (!bot) {
+    if (!bot && coachKind !== 'hearts') {
       input.cutThrottle();
+      coachKind = 'brake';
       coach = 3.2;
     }
   }
 
   function bump() {
+    if (hurtLock > 0) return;
     bumps += 1;
+    hearts = Math.max(0, hearts - 1);
+    // Long enough that letting go and pressing the throttle again, while still
+    // against the same bus, does not count as another heart.
+    hurtLock = 3.2;
     invuln = 1.15;
     flash = 0.32;
     shake = 0.2;
     audio.bump();
     if (navigator.vibrate) navigator.vibrate(16);
-    ui.setToast('輕輕的');
+    if (hearts <= 0) {
+      hearts = 3;
+      hurtLock = 4.6;
+      coachKind = 'hearts';
+      coach = 4.6;
+      ui.setToast('沒關係');
+    } else {
+      ui.setToast('輕輕的');
+    }
   }
 
   function burst(color = 0xffe08a) {
@@ -822,11 +850,31 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     }
   }
 
+  function busNearPlane(bus) {
+    const bx = bus.slot.obj.position.x;
+    const bz = bus.slot.obj.position.z;
+    // The waiting bus sits a few metres ahead. Only a real touch (nose or wing
+    // against the body) counts, so it does not drive off before the hit.
+    return Math.abs(x - bx) < 16 && Math.abs(z - bz) < 12;
+  }
+
+  /** A stopped bus that the plane is touching must leave. It never parks on the player. */
+  function keepBusMoving(bus) {
+    if (!bus || !(bus.cruise > 0) || bus.speed > 0) return;
+    if (!busNearPlane(bus)) return;
+    bus.released = true;
+    bus.speed = bus.cruise;
+    if (bus.t >= bus.len) bus.t = Math.max(0, bus.len - 0.2);
+  }
+
   function placeMover(mover) {
     const u = mover.len ? mover.t / mover.len : 0;
-    const px = mover.from.x + (mover.to.x - mover.from.x) * u;
-    const pz = mover.from.z + (mover.to.z - mover.from.z) * u;
-    const face = Math.atan2((mover.to.x - mover.from.x) * mover.dir, (mover.to.z - mover.from.z) * mover.dir);
+    const dx = mover.to.x - mover.from.x;
+    const dz = mover.to.z - mover.from.z;
+    const span = Math.hypot(dx, dz) || 1;
+    const px = mover.from.x + dx * u + (-dz / span) * (mover.side || 0);
+    const pz = mover.from.z + dz * u + (dx / span) * (mover.side || 0);
+    const face = Math.atan2(dx * mover.dir, dz * mover.dir);
     const obj = mover.slot.obj;
     obj.position.set(px, 0.05, pz);
     obj.rotation.y = face - mover.slot.nose;
@@ -845,12 +893,23 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
         const mz = (mover.from.z + mover.to.z) / 2;
         if (Math.hypot(mx - x, mz - z) < mover.hold) mover.released = true;
       }
+      if (mover.id === 'bus') keepBusMoving(mover);
       if (mover.released && mover.speed > 0) {
         mover.t += mover.dir * mover.speed * dt;
         if (mover.t > mover.len) {
-          mover.t = mover.len;
-          if (mover.once) mover.speed = 0;
-          else mover.dir = -1;
+          const blocking = mover.id === 'bus' && busNearPlane(mover);
+          if (mover.once && !blocking) {
+            mover.t = mover.len;
+            mover.speed = 0;
+          } else if (!mover.once && mover.t > mover.len) {
+            mover.t = mover.len;
+            mover.dir = -1;
+          } else if (mover.t > mover.len + 36) {
+            // Still against the plane past the end of the route: slide aside and go.
+            mover.t = mover.len + 36;
+            mover.side = (mover.side || 0) + mover.speed * dt;
+            if (!blocking) mover.speed = 0;
+          }
         } else if (mover.t < 0) {
           mover.t = 0;
           mover.dir = 1;
@@ -1072,17 +1131,23 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     }
 
     if (invuln > 0) invuln -= dt;
+    if (hurtLock > 0) hurtLock -= dt;
+    if (coachKind === 'hearts' && hurtLock <= 0) coachKind = '';
     pressLatch = Math.max(0, pressLatch - dt);
     if (!nocollide && phase === 'play' && alt < 10) {
       const contact = resolveContact();
       if (!contact) {
-        clearTime += dt;
+        const bus = movers.find((item) => item.id === 'bus');
+        const offBus = !bus || !busNearPlane(bus);
+        // The separation clock does not run during the cooldown, or while the
+        // plane is still beside the bus. A new throttle press in that time
+        // cannot become another heart.
+        if (hurtLock <= 0 && offBus) clearTime += dt;
+        else clearTime = 0;
         const apart = haveApart ? Math.hypot(x - apartX, z - apartZ) : 2;
-        // Re-arm only after the plane has actually left the obstacle, in both
-        // time and distance. One clear frame used to count as a new hit.
-        if (!haveApart || (clearTime >= 1.25 && apart >= 2 && invuln <= 0)) {
+        if (hurtLock <= 0 && offBus && (!haveApart || (clearTime >= 1.35 && apart >= 2.4 && invuln <= 0))) {
           armedHit = true;
-          if (apart >= 2) shoveCount = 0;
+          if (apart >= 2.4) shoveCount = 0;
         }
       } else {
         clearTime = 0;
@@ -1090,7 +1155,11 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
         const impact = firm ? Math.max(contact.closing, contact.travel * 0.7) : contact.closing;
         if (shoveT <= 0) beginShove(contact.nx, contact.nz);
         separateHulls();
-        if (armedHit && invuln <= 0 && (contact.vehicle || contact.hull || onPavement(x, z))) {
+        if (contact.vehicle) {
+          const bus = movers.find((item) => item.id === 'bus');
+          if (bus) keepBusMoving(bus);
+        }
+        if (hurtLock <= 0 && armedHit && invuln <= 0 && (contact.vehicle || contact.hull || onPavement(x, z))) {
           // A wing brushing the bus has a sideways normal, so closing speed along
           // that normal stays small. Use the plane's own speed for vehicles.
           const needed = firm ? 2.4 : 7.5;
@@ -1288,6 +1357,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     const spec = specNow();
     if (phase === 'rollout') return '落地了';
     if (alt < 1.2 && !airMode && !onPavement(x, z)) return '回到路上';
+    if (coach > 0 && coachKind === 'hearts') return '沒關係，愛心回來了';
     if (coach > 0) return '按煞車可以倒退';
     if (landing) return z < 130 ? '輕輕下來' : '對準跑道';
     if (airMode) {
@@ -1326,7 +1396,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       hideHint: phase === 'clear' || phase === 'fail' || phase === 'win',
       guide,
       guideHidden: phase !== 'play' && phase !== 'countdown',
-      bumps,
+      bumps: Math.max(0, 3 - hearts),
       stars: phase === 'clear' && pending ? pending.stars : undefined,
     });
   }
@@ -1906,6 +1976,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     get alt() { return alt; },
     get strikes() { return bumps; },
     get bumps() { return bumps; },
+    get hearts() { return hearts; },
     get speed() { return speed; },
     get camY() { return camera.position.y; },
     get boxes() { return world.boxes; },
