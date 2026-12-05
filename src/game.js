@@ -174,6 +174,8 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   let shoveCount = 0;
   let brakeHold = 0;
   let drove = true;
+  let coach = 0;
+  let hullGap = Infinity;
   let offRoad = 0;
   let airMode = false;
   let landing = false;
@@ -409,7 +411,9 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     shoveT = 0;
     shoveCount = 0;
     brakeHold = 0;
-    drove = spawnName !== 'bump';
+    drove = spawnName !== 'bump' && spawnName !== 'busbump';
+    coach = 0;
+    hullGap = Infinity;
     offRoad = 0;
     airMode = false;
     landing = false;
@@ -443,6 +447,15 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     rings = (spec.rings || []).map((item) => ({ ...item }));
     input.setThrottle(0);
     resetMovers(spec);
+    if (spawn?.busUnit != null) {
+      const bus = movers.find((item) => item.id === 'bus');
+      if (bus) {
+        bus.released = true;
+        bus.t = Math.max(0, Math.min(1, spawn.busUnit)) * bus.len;
+        if (spawn.busFreeze) bus.speed = 0;
+        placeMover(bus);
+      }
+    }
     rebuildCourse(spec);
     if (spawn && (freePlay || bot)) {
       x = spawn.x;
@@ -667,6 +680,18 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     for (const circle of world.circles) {
       if (alt > circle.h) continue;
       consider(segmentExitCircle(seg.ax, seg.az, seg.bx, seg.bz, circle.x, circle.z, circle.r + 0.6));
+      // A centerline can sit outside a parked airliner while the nose and wings
+      // are still inside the mesh. The hull is the jet's own reach.
+      if (circle.hull) {
+        let nx = x - circle.x;
+        let nz = z - circle.z;
+        const dist = Math.hypot(nx, nz);
+        const limit = circle.r + circle.hull;
+        if (dist < limit) {
+          if (dist < 1e-4) consider({ nx: 1, nz: 0, pen: limit, hull: true });
+          else consider({ nx: nx / dist, nz: nz / dist, pen: limit - dist, hull: true });
+        }
+      }
     }
     const rightX = Math.cos(heading);
     const rightZ = -Math.sin(heading);
@@ -698,11 +723,36 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   }
 
   function pushOutOfColliders() {
-    for (let step = 0; step < 6; step += 1) {
+    for (let step = 0; step < 8; step += 1) {
       const hit = deepestHit(segment());
       if (!hit) return;
-      x += hit.nx * (hit.pen + 0.85);
-      z += hit.nz * (hit.pen + 0.85);
+      x += hit.nx * (hit.pen + 0.45);
+      z += hit.nz * (hit.pen + 0.45);
+    }
+  }
+
+  /** Parked airliners use a round hull. Leave the jet fully outside it. */
+  function separateHulls() {
+    for (const circle of world.circles) {
+      if (!circle.hull || alt > circle.h) continue;
+      let nx = x - circle.x;
+      let nz = z - circle.z;
+      const dist = Math.hypot(nx, nz);
+      const limit = circle.r + circle.hull + 0.08;
+      if (dist >= limit) continue;
+      if (dist < 1e-3) { nx = 1; nz = 0; }
+      else { nx /= dist; nz /= dist; }
+      x = circle.x + nx * limit;
+      z = circle.z + nz * limit;
+      speed = Math.min(speed, 0.4);
+    }
+  }
+
+  function noteHullGap() {
+    for (const circle of world.circles) {
+      if (!circle.hull || alt > circle.h) continue;
+      const gap = Math.hypot(x - circle.x, z - circle.z) - (circle.r + circle.hull);
+      if (gap < hullGap) hullGap = gap;
     }
   }
 
@@ -714,11 +764,12 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     const travel = Math.abs(speed);
     const closing = Math.max(0, -(fx * hit.nx + fz * hit.nz) * travel);
     pushOutOfColliders();
+    separateHulls();
     // Drop speed into the obstacle so throttle cannot pin the nose in place.
     speed *= 0.45;
     if (hit.vehicle) speed = Math.min(speed, 1.2);
     pressLatch = 0.55;
-    return { closing, travel, vehicle: !!hit.vehicle, nx: hit.nx, nz: hit.nz };
+    return { closing, travel, vehicle: !!hit.vehicle, hull: !!hit.hull, nx: hit.nx, nz: hit.nz };
   }
 
   /** One shove per contact episode, then smaller nudges if still overlapping. */
@@ -741,6 +792,11 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     apartZ = z;
     haveApart = true;
     clearTime = 0;
+    separateHulls();
+    if (!bot) {
+      input.cutThrottle();
+      coach = 3.2;
+    }
   }
 
   function bump() {
@@ -917,7 +973,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     heading = wrapAngle(heading + appliedSteer * yawRate(speed) * dt);
 
     const cpDone = cpIndex >= activeCps.length;
-    const bumpTest = spawnName === 'bump';
+    const bumpTest = spawnName === 'bump' || spawnName === 'busbump';
     if (!bumpTest && !cpDone && Math.abs(appliedSteer) < 0.12) {
       const cp = activeCps[cpIndex];
       softenHeading(dt, Math.atan2(cp.x - x, cp.z - z), 0.28, 8);
@@ -940,7 +996,8 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     speed = Math.max(0, Math.min(72, speed + accel * dt));
     if (!rolling && alt < 1 && speed > maxSpeed) speed = Math.max(maxSpeed, speed - 10 * dt);
 
-    // The bump spawn must not creep into the parked airliner on its own.
+    if (coach > 0) coach -= dt;
+    // Bump spawns must not creep into the parked airliner or the bus on their own.
     if (bumpTest && !drove) {
       if (control.throttle >= 0.05) drove = true;
       else speed = 0;
@@ -1029,12 +1086,14 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
         }
       } else {
         clearTime = 0;
-        const impact = contact.vehicle ? Math.max(contact.closing, contact.travel * 0.7) : contact.closing;
+        const firm = contact.vehicle || contact.hull;
+        const impact = firm ? Math.max(contact.closing, contact.travel * 0.7) : contact.closing;
         if (shoveT <= 0) beginShove(contact.nx, contact.nz);
-        if (armedHit && invuln <= 0 && (contact.vehicle || onPavement(x, z))) {
+        separateHulls();
+        if (armedHit && invuln <= 0 && (contact.vehicle || contact.hull || onPavement(x, z))) {
           // A wing brushing the bus has a sideways normal, so closing speed along
           // that normal stays small. Use the plane's own speed for vehicles.
-          const needed = contact.vehicle ? 2.4 : 7.5;
+          const needed = firm ? 2.4 : 7.5;
           if (impact > needed) {
             bump();
             armedHit = false;
@@ -1046,6 +1105,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
         }
       }
     }
+    noteHullGap();
     noteYield();
 
     if (phase === 'play') {
@@ -1228,6 +1288,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     const spec = specNow();
     if (phase === 'rollout') return '落地了';
     if (alt < 1.2 && !airMode && !onPavement(x, z)) return '回到路上';
+    if (coach > 0) return '按煞車可以倒退';
     if (landing) return z < 130 ? '輕輕下來' : '對準跑道';
     if (airMode) {
       if (picksTotal && picked < picksTotal && pickItems.some((item) => item.kind === 'balloon' && !item.got)) return '飛進圈圈，碰到氣球';
@@ -1238,7 +1299,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       if (Math.abs(wrapAngle(heading)) > 0.7 || Math.abs(x) > 18) return '對準跑道';
       return '油門推滿';
     }
-    if (hazardAhead()) return '停一下，讓車先過';
+    if (hazardAhead()) return '停下來等巴士，就有第三顆星';
     if (picksTotal && picked < picksTotal) return '跟著箭頭，撿星星';
     return '跟著箭頭';
   }
@@ -1685,6 +1746,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     if (Number.isFinite(debugLevel) && debugLevel > 0) {
       return Math.min(LEVELS.length, Math.max(1, Math.round(debugLevel))) - 1;
     }
+    if (spawnName === 'busbump') return 3;
     if (spawn?.air) {
       const found = LEVELS.findIndex((level) => (spawn.landing ? level.goal === 'land' : level.goal === 'rings' || level.goal === 'land'));
       return found < 0 ? 0 : found;
@@ -1862,6 +1924,8 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     get ring() { return ringIndex; },
     get goal() { return specNow().goal; },
     get yielded() { return yielded; },
+    get hullGap() { return hullGap; },
+    get throttle() { return input.peekThrottle(); },
     get t() { return elapsed; },
     get bus() {
       const mover = movers.find((item) => item.id === 'bus');

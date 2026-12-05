@@ -279,7 +279,9 @@ export function buildWorld(scene, assets) {
   solid('glide', 36, 48, Math.PI / 2);
 
   const parked = [
-    ['airliner', -96, 24, Math.PI / 2, 16],
+    // Radius is the mesh's farthest point from the origin (19.2 m), plus a hair
+    // so the jet cannot sit inside the fuselage or a wing.
+    ['airliner', -96, 24, Math.PI / 2, 19.4],
     ['turboprop', -102, 90, Math.PI / 2, 12],
     ['lightplane', 68, 146, 0.2, 6],
     ['heli', 48, 108, 0.8, 6],
@@ -291,7 +293,9 @@ export function buildWorld(scene, assets) {
     const obj = cloneVehicle(assets, key, x, z, heading);
     scene.add(obj);
     watch(obj, key === 'heli' ? 8 : 0.8);
-    circles.push({ x, z, r: radius, h: 14 });
+    // The player's own mesh reaches 9.2 m from its origin. For the airliner,
+    // keep the whole jet outside that hull, not only its centerline.
+    circles.push({ x, z, r: radius, h: 14, hull: key === 'airliner' ? 9.4 : 0 });
   }
 
   addHorizon(scene);

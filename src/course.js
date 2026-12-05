@@ -234,6 +234,8 @@ export const SPAWNS = {
   truck: { x: -50, z: 32, heading: Math.PI, cp: 2 },
   // Far enough from the parked airliner that a throttle run reaches it above walking speed.
   bump: { x: -64, z: 24, heading: -Math.PI / 2, cp: 1 },
+  // Nose pointing at the bus, a few metres away, so the first throttle push hits it.
+  busbump: { x: -50, z: 2, heading: Math.PI, cp: 3, busUnit: 0.32, busFreeze: true },
   sky: { x: 0, z: 220, heading: 0, cp: 99, alt: 24, speed: 40, air: true },
   land: { x: 6, z: 205, heading: Math.PI, cp: 99, alt: 20, speed: 34, air: true, landing: true },
 };

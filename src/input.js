@@ -6,6 +6,7 @@ const DOWN_KEYS = new Set(['ArrowDown', 'KeyS']);
 export function createInput(dom, hooks) {
   const keys = new Set();
   let throttle = 0;
+  let throttleCut = false;
   let steerTouch = 0;
   let throttleTouch = 0;
   let touchingSteer = false;
@@ -144,7 +145,11 @@ export function createInput(dom, hooks) {
       if (keySteer) steer = keySteer;
       const up = [...keys].some((k) => UP_KEYS.has(k));
       const down = [...keys].some((k) => DOWN_KEYS.has(k));
-      if (touchingThrottle) throttle = throttleTouch;
+      const holdingThrottle = touchingThrottle || up;
+      if (throttleCut) {
+        throttle = 0;
+        if (!holdingThrottle) throttleCut = false;
+      } else if (touchingThrottle) throttle = throttleTouch;
       else if (up) throttle = Math.min(1, throttle + dt * 0.8);
       else if (down) throttle = Math.max(0, throttle - dt * 0.95);
       const brakeOn = brakeTouch || keys.has('Space');
@@ -163,6 +168,13 @@ export function createInput(dom, hooks) {
     },
     setThrottle(value) {
       throttle = Math.max(0, Math.min(1, value));
+      throttleCut = false;
+      setKnob();
+    },
+    /** Drop the throttle and keep it there until the player lets go and presses again. */
+    cutThrottle() {
+      throttle = 0;
+      throttleCut = true;
       setKnob();
     },
     show(steer, throttleValue, brakeOn) {
