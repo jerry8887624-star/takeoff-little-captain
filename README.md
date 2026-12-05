@@ -4,20 +4,28 @@
 
 ## 怎麼玩
 
-三個航班，一關比一關忙。
+給小朋友的短關卡。先學會滑行，再起飛，最後才在天上飛。每一關大約一分鐘。進度、星星、飛機顏色和貼紙存在這台裝置的瀏覽器裡，不用登入。
 
-1. **晨間離場**：機坪很安靜，跟著黃色檢查點走到跑道 36。
-2. **讓行地勤**：油罐車會橫切滑行道，先停下來讓它過去。
-3. **趕場起飛**：時間更短，滑行道和聯絡道都有車。
+1. **慢慢滑**：跟著地面箭頭，滑到跑道口就好。
+2. **撿星星**：同一條路，順手撿起星星。
+3. **起飛囉**：滑到跑道，油門推滿，飛起來。
+4. **讓巴士走**：巴士會慢慢開過聯絡道。停一下讓它先走，再起飛。
+5. **飛過雲圈**：從跑道起飛，飛進金色圈圈。
+6. **天上氣球**：圈圈再遠一點，還要碰到氣球。
+7. **輕輕落地**：繞一小圈，遊戲會幫忙對準跑道，輕輕落地。
 
-分數看三件事：剩下多少時間、通過檢查點時有多貼近中心、全程有沒有受損。撞到車輛、其他飛機或建築，只有較重的撞擊（接近速度大約超過 4 公尺／秒）會算一次受損；一直貼著牆推油門不會再扣。三次就取消航班。離開鋪面會變得很慢，從草地上輕輕碰上建築只會被擋住、不會扣血（這是故意的，讓遊玩更友善）。時間歸零一樣失敗。
+時間不會讓你失敗，畫面上的時鐘只是這關飛了多久。輕輕碰到飛機或建築會彈開，愛心會少一顆，但不會出現可怕的結束畫面。沒有碰撞、有把星星或氣球撿起來，就可以拿到三顆星。飛完一關就打開下一關。
+
+星星夠了，可以在「飛機顏色」換成天空、香蕉、草莓或草地，也可以貼上星星、愛心或雲朵。
 
 ### 操作
+
+左邊是轉彎，右邊是油門。畫面上的大箭頭指向下一個目標。天上和地面用同一套左右：按左邊，飛機就往畫面左邊轉。
 
 | | |
 | --- | --- |
 | 轉彎 | A / D，或 ← →。手機用左側轉向盤。 |
-| 油門 | W / ↑ 增加，S / ↓ 減少。手機用右側拉桿，放開後油門會停在那裡。 |
+| 油門 | W / ↑ 增加，S / ↓ 減少。手機用右側拉桿，放開後油門會停在那裡。起飛後，油門會讓飛機高一點或低一點，圈圈仍會把你輕輕帶過去。 |
 | 煞車 | 空白鍵，或紅色「煞車」按鈕。 |
 | 暫停 | Esc，或畫面上的「暫停」。 |
 | 音效 | M，或標題畫面、抬頭顯示上的音效按鈕。 |
@@ -78,15 +86,17 @@ gh api --method POST /repos/<你的帳號>/takeoff-little-captain/pages -f build
 
 | Parameter | Effect |
 | --- | --- |
-| `?level=1..3` | Start on that flight |
-| `?nocollide=1` | Ignore collisions (checkpoints still count) |
+| `?level=1..7` | Start on that flight |
+| `?nocollide=1` | Ignore collisions (checkpoints and rings still count) |
 | `?win=1&level=N&stars=1..3` | Jump to the flight-complete screen |
 | `?final=1&stars=1..3` | Jump to the all-flights total-stars screen |
 | `?lite=1` / `?lite=0` | Force / disable the low-end render path (touch devices use it by default) |
-| `?bot` | Autopilot |
-| `?spawn=runway` | Start lined up on runway 36, all checkpoints done, ready to take off. Skips the countdown. |
+| `?bot` | Autopilot through the unlocked progression |
+| `?spawn=runway` | Start lined up on runway 36, checkpoints done, ready to take off. Skips the countdown. |
 | `?spawn=cp5` | Start just before checkpoint 5 |
 | `?spawn=tower` | Start on the runway about 30 m from the control tower, facing it |
-| `?spawn=truck` | Start on the taxiway, just north of the QK256 / QK512 tanker crossing |
+| `?spawn=truck` | Start on the taxiway, beside the service road |
+| `?spawn=sky` | Start airborne, aimed at the first cloud ring (`?level=5` or `6`) |
+| `?spawn=land` | Start on short final for the landing flight (`?level=7`) |
 
-`?spawn=` works with `?level=1..3` (for the tanker, use `?level=2` or `?level=3`). The game jumps straight into play, skipping the 3-second countdown.
+`?spawn=` works with `?level=1..7`. The game jumps straight into play, skipping the countdown. Progress saved in the browser is kept; a QA link does not lock levels.

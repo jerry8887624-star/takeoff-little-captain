@@ -65,7 +65,7 @@ async function main() {
   }
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.25, 900);
+  const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.25, 1800);
   const world = buildWorld(scene, assets);
   game = createGame({ renderer, scene, camera, world, assets, ui, input, audio, coarse });
   window.addEventListener('resize', () => game.resize());

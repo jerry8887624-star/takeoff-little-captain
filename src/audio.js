@@ -93,8 +93,18 @@ export function createAudio() {
       [523, 659, 784].forEach((f, i) => setTimeout(() => blip(f, 0.16, 'sine', 0.06), i * 120));
     },
     fail() {
-      blip(180, 0.28, 'sawtooth', 0.05);
-      setTimeout(() => blip(110, 0.34, 'triangle', 0.05), 140);
+      blip(220, 0.2, 'sine', 0.04);
+      setTimeout(() => blip(160, 0.24, 'sine', 0.035), 120);
+    },
+    collect() {
+      blip(740, 0.08, 'sine', 0.06);
+      setTimeout(() => blip(980, 0.1, 'sine', 0.05), 60);
+    },
+    liftoff() {
+      [392, 523, 659].forEach((f, i) => setTimeout(() => blip(f, 0.14, 'sine', 0.05), i * 90));
+    },
+    bump() {
+      blip(140, 0.12, 'triangle', 0.04);
     },
   };
 }

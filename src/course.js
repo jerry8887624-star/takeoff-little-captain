@@ -3,12 +3,20 @@
 export const START = { x: -70, z: 64, heading: Math.PI / 2 };
 
 export const CHECKPOINTS = [
-  { x: -50, z: 64, r: 11 },
-  { x: -50, z: 40, r: 11 },
-  { x: -50, z: 8, r: 11 },
-  { x: -50, z: -8, r: 11 },
-  { x: -22, z: -8, r: 12 },
-  { x: 0, z: 30, r: 13 },
+  { x: -50, z: 64, r: 13 },
+  { x: -50, z: 40, r: 13 },
+  { x: -50, z: 8, r: 13 },
+  { x: -50, z: -8, r: 13 },
+  { x: -22, z: -8, r: 14 },
+  { x: 0, z: 30, r: 15 },
+];
+
+/** Short first lesson: apron, down the taxiway, stop at the runway mouth. */
+export const TAXI_SHORT = [
+  { x: -50, z: 64, r: 15 },
+  { x: -50, z: 32, r: 15 },
+  { x: -50, z: -8, r: 15 },
+  { x: -18, z: -8, r: 16 },
 ];
 
 export const TAXI_LINE = [
@@ -39,38 +47,147 @@ export const PAVEMENT = [
   { minX: -111.4, maxX: -40.4, minZ: -1.4, maxZ: 109.4 },
 ];
 
+const RINGS_EASY = [
+  { x: 0, y: 22, z: 255, r: 26 },
+  { x: 26, y: 28, z: 340, r: 26 },
+  { x: 36, y: 32, z: 430, r: 26 },
+  { x: 14, y: 28, z: 520, r: 26 },
+  { x: 0, y: 24, z: 600, r: 26 },
+];
+
+const RINGS_WIDE = [
+  { x: 0, y: 24, z: 265, r: 24 },
+  { x: 46, y: 32, z: 350, r: 24 },
+  { x: 62, y: 36, z: 445, r: 24 },
+  { x: 20, y: 34, z: 530, r: 24 },
+  { x: -24, y: 30, z: 610, r: 24 },
+  { x: 0, y: 26, z: 690, r: 24 },
+];
+
+/** Left-hand pattern (screen left is +X) back toward the runway for a gentle landing. */
+const RINGS_PATTERN = [
+  { x: 0, y: 24, z: 260, r: 26 },
+  { x: 50, y: 32, z: 330, r: 26 },
+  { x: 96, y: 30, z: 260, r: 26 },
+  { x: 64, y: 22, z: 195, r: 24 },
+];
+
+export const LIVERIES = [
+  { id: 'cloud', name: '白雲', tint: '#ffffff', stars: 0 },
+  { id: 'sky', name: '天空', tint: '#8ec8ff', stars: 3 },
+  { id: 'banana', name: '香蕉', tint: '#ffe08a', stars: 6 },
+  { id: 'berry', name: '草莓', tint: '#ff9aa2', stars: 10 },
+  { id: 'grass', name: '草地', tint: '#b6e38a', stars: 14 },
+];
+
+export const STICKERS = [
+  { id: 'none', name: '沒有', stars: 0 },
+  { id: 'star', name: '星星', stars: 4 },
+  { id: 'heart', name: '愛心', stars: 8 },
+  { id: 'cloud', name: '雲朵', stars: 12 },
+];
+
 export const LEVELS = [
   {
-    name: '晨間離場',
-    flight: 'QK128',
-    time: 78,
-    brief: '機坪很安靜。跟著黃色檢查點，滑到跑道 36。',
+    name: '慢慢滑',
+    flight: 'QK101',
+    goal: 'taxi',
+    par: 160,
+    brief: '跟著黃色箭頭，把飛機滑到跑道口。',
     traffic: [],
+    checkpoints: TAXI_SHORT,
+    collectibles: [],
   },
   {
-    name: '讓行地勤',
+    name: '撿星星',
+    flight: 'QK128',
+    goal: 'taxi',
+    par: 170,
+    brief: '路上有星星。撿到它們，再滑到跑道口。',
+    traffic: [],
+    checkpoints: CHECKPOINTS,
+    collectibles: [
+      { x: -58, y: 1.7, z: 64, kind: 'star' },
+      { x: -50, y: 1.7, z: 22, kind: 'star' },
+      { x: -42, y: 1.7, z: -8, kind: 'star' },
+      { x: -10, y: 1.7, z: 8, kind: 'star' },
+    ],
+  },
+  {
+    name: '起飛囉',
+    flight: 'QK201',
+    goal: 'takeoff',
+    par: 160,
+    brief: '滑到跑道，對準中線，油門推滿，飛起來。',
+    traffic: [],
+    checkpoints: CHECKPOINTS,
+    collectibles: [],
+  },
+  {
+    name: '讓巴士走',
     flight: 'QK256',
-    time: 74,
-    brief: '油罐車會橫切滑行道。停穩讓它過去，再繼續。',
-    traffic: [{ id: 'tanker', speed: 4.6 }],
+    goal: 'takeoff',
+    par: 180,
+    brief: '巴士會慢慢開過。停一下，等它過去再起飛。',
+    traffic: [{ id: 'bus', speed: 4 }],
+    checkpoints: CHECKPOINTS,
+    collectibles: [
+      { x: -50, y: 1.7, z: 50, kind: 'star' },
+    ],
   },
   {
-    name: '趕場起飛',
-    flight: 'QK512',
-    time: 68,
-    brief: '時間更緊。滑行道和聯絡道都有車要讓。',
-    traffic: [
-      { id: 'tanker', speed: 7.1 },
-      { id: 'bus', speed: 5.6 },
-      { id: 'followme', speed: 7.5 },
+    name: '飛過雲圈',
+    flight: 'QK330',
+    goal: 'rings',
+    par: 150,
+    brief: '在跑道上把油門推滿。起飛後，飛進金色圈圈。',
+    traffic: [],
+    checkpoints: [],
+    start: { x: 0, z: 8, heading: 0 },
+    rings: RINGS_EASY,
+    collectibles: [
+      { x: 8, y: 24, z: 295, kind: 'star' },
+      { x: 30, y: 30, z: 385, kind: 'star' },
+      { x: 8, y: 26, z: 560, kind: 'star' },
+    ],
+  },
+  {
+    name: '天上氣球',
+    flight: 'QK404',
+    goal: 'rings',
+    par: 170,
+    brief: '起飛以後，飛過圈圈，並碰到彩色氣球。',
+    traffic: [],
+    checkpoints: [],
+    start: { x: 0, z: 8, heading: 0 },
+    rings: RINGS_WIDE,
+    collectibles: [
+      { x: 18, y: 28, z: 310, kind: 'balloon' },
+      { x: 54, y: 34, z: 400, kind: 'balloon' },
+      { x: 36, y: 36, z: 490, kind: 'balloon' },
+      { x: -8, y: 32, z: 570, kind: 'balloon' },
+      { x: 6, y: 28, z: 650, kind: 'balloon' },
+    ],
+  },
+  {
+    name: '輕輕落地',
+    flight: 'QK518',
+    goal: 'land',
+    par: 190,
+    brief: '起飛後繞一小圈，再對準跑道，輕輕落地。',
+    traffic: [],
+    checkpoints: [],
+    start: { x: 0, z: 8, heading: 0 },
+    rings: RINGS_PATTERN,
+    collectibles: [
+      { x: 18, y: 26, z: 290, kind: 'balloon' },
+      { x: 98, y: 31, z: 300, kind: 'balloon' },
     ],
   },
 ];
 
 export const TRAFFIC = {
-  tanker: { model: 'tanker', from: { x: -72, z: 24 }, to: { x: -24, z: 24 }, r: 2.7 },
-  bus: { model: 'bus', from: { x: -76, z: -8 }, to: { x: -6, z: -8 }, r: 2.9 },
-  followme: { model: 'followme', from: { x: -86, z: 50 }, to: { x: -86, z: 100 }, r: 2.1 },
+  bus: { model: 'bus', from: { x: -78, z: -8 }, to: { x: -8, z: -8 }, r: 2.3 },
 };
 
 export function cellsOf(rect) {
@@ -91,21 +208,25 @@ export function onRunway(x, z) {
   return x >= -20.5 && x <= 20.5 && z >= -14 && z <= 222;
 }
 
-/** Soft playable limit. Encloses pavement, buildings and the fence, not the whole grass field. */
+/** Soft playable limit on the ground. Encloses pavement, buildings and the fence. */
 export const BOUNDS = { minX: -200, maxX: 180, minZ: -100, maxZ: 300 };
 
-/** QA start poses. `cp` is the next checkpoint index (6 = all done, ready to take off). */
+/** Wider box once the aircraft is flying. */
+export const AIR_BOUNDS = { minX: -280, maxX: 280, minZ: -80, maxZ: 860 };
+
+/** QA start poses. `cp` is the next checkpoint index. */
 export const SPAWNS = {
   runway: { x: 0, z: 24, heading: 0, cp: 6 },
   cp5: { x: -38, z: -8, heading: Math.PI / 2, cp: 4 },
   tower: { x: 9, z: 86, heading: Math.PI / 2, cp: 0 },
   truck: { x: -50, z: 32, heading: Math.PI, cp: 2 },
+  sky: { x: 0, z: 220, heading: 0, cp: 99, alt: 24, speed: 40, air: true },
+  land: { x: 6, z: 205, heading: Math.PI, cp: 99, alt: 20, speed: 34, air: true, landing: true },
 };
 
-
-export function clampInBounds(x, z) {
-  const cx = Math.min(BOUNDS.maxX, Math.max(BOUNDS.minX, x));
-  const cz = Math.min(BOUNDS.maxZ, Math.max(BOUNDS.minZ, z));
+export function clampInBounds(x, z, bounds = BOUNDS) {
+  const cx = Math.min(bounds.maxX, Math.max(bounds.minX, x));
+  const cz = Math.min(bounds.maxZ, Math.max(bounds.minZ, z));
   return { x: cx, z: cz, hit: cx !== x || cz !== z };
 }
 

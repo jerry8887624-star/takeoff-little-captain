@@ -19,10 +19,10 @@ export function createUI(root) {
         </div>
         <div id="hud-hint" class="clearance is-go" role="status">
           <img id="hud-guide-icon" src="${ICON}clearance-go.svg" alt="">
-          <span id="hud-hint-text">跟著黃線走</span>
+          <span id="hud-hint-text">跟著箭頭</span>
         </div>
         <div class="hud-right">
-          <div class="timer-pill" aria-label="剩餘時間"><small>剩餘</small><span id="hud-time">1:00.0</span></div>
+          <div class="timer-pill" aria-label="飛行時間"><small>時間</small><span id="hud-time">0:00.0</span></div>
           <div class="score-pill" aria-label="分數"><small>分數</small><span id="hud-score">0</span></div>
           <button type="button" class="icon-btn" id="hud-sound" aria-label="音效"><img class="icon" id="hud-sound-icon" src="${ICON}sound-on.svg" alt=""></button>
         </div>
@@ -38,12 +38,18 @@ export function createUI(root) {
           <div class="meter throttle-read"><img src="${ICON}throttle.svg" alt=""><div><span class="val" id="hud-throttle">0</span><span class="unit">％ 油門</span></div></div>
         </div>
       </div>
-      <div class="rotate-badge" id="hud-rotate" hidden>拉升！</div>
+      <div id="hud-pointer" hidden>
+        <svg viewBox="0 0 72 72" width="76" height="76" aria-hidden="true">
+          <path d="M36 6 L54 40 H44 V64 H28 V40 H18 Z" fill="#cbc852" stroke="#9b855d" stroke-width="4" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="rotate-badge" id="hud-rotate" hidden>起飛！</div>
     </div>
     <div id="callout" hidden>
       <div id="callout-num">3</div>
       <div id="callout-text"></div>
     </div>
+    <div id="toast" hidden>好棒！</div>
     <div id="touch">
       <div class="stick" id="stick">
         <div class="stick-knob" id="stick-knob"></div>
@@ -74,28 +80,49 @@ export function createUI(root) {
         <img class="banner" src="./art/title-banner.jpg" alt="" width="640" height="360">
         <p class="kicker">晴空航空 · 地面組</p>
         <h1>起飛吧！小機長</h1>
-        <p class="deck"><span class="nb">你是今天的小機長。</span><span class="nb">從機位把飛機滑到跑道，</span><span class="nb">對準中線，</span><span class="nb">準時起飛。</span></p>
+        <p class="deck"><span class="nb">你是小機長。</span><span class="nb">先慢慢滑，</span><span class="nb">再起飛，</span><span class="nb">然後飛過雲圈。</span></p>
         <div class="actions">
           <button type="button" class="cta" id="btn-start"><img class="icon" src="${ICON}play.svg" alt="">開始飛行</button>
+          <button type="button" class="ghost-btn" id="btn-levels">選一關</button>
+          <button type="button" class="ghost-btn" id="btn-hangar">飛機顏色</button>
           <button type="button" class="ghost-btn" id="btn-help">怎麼玩</button>
           <button type="button" class="ghost-btn" id="btn-mute"><img class="icon sm" id="mute-icon" src="${ICON}sound-on.svg" alt=""><span id="mute-text">音效：開</span></button>
         </div>
+        <p class="fine" id="title-career">已收集 0 顆星</p>
         <p class="fine">場景模型：Polyfork 機場套件 · CC BY 4.0</p>
       </section>
       <section class="card" data-screen="help" hidden>
         <p class="kicker">操作說明</p>
         <h2>怎麼飛</h2>
         <ul class="help">
-          <li>桌機：A / D 或 ← → 轉彎，W 或 ↑ 加油門，S 或 ↓ 收油門，空白鍵煞車。M 切換音效，Esc 暫停。</li>
-          <li>手機：左側轉向盤，右側油門拉桿，紅色按鈕是煞車。油門會停在你放開的位置。</li>
-          <li>跟著黃色檢查點走。離開鋪面只會變慢，不受損。燈、錐子這類小東西也不算撞擊。</li>
-          <li>倒數結束就開始計時，不用等你推油門。進跑道後對準中線，油門推滿直到離地。</li>
-          <li>只有飛機、車輛和建築會受損。只有較重的撞擊會扣一次；一直貼著牆推油門不會再扣。三次受損，或時間到，本關失敗。</li>
-          <li>通過檢查點就先記在本關分數，撞機不扣分。成功起飛才把時間、準確度和無傷獎勵加進總分。失敗或重試，本關分數不保留。</li>
-          <li>星星：成功起飛 1 顆；沒有受損再 1 顆；沒受損、時間還剩 25% 以上、路線夠準再 1 顆。</li>
+          <li>左邊轉彎，右邊加油。鬆開以後，會慢慢走直。</li>
+          <li>鍵盤：A／D 或 ← → 轉彎，W 或 ↑ 加油，S 或 ↓ 收油，空白鍵停車。</li>
+          <li>手機：左邊圓盤轉彎，右邊拉桿是油門，紅色按鈕停車。</li>
+          <li>跟著大箭頭走。撿星星和氣球。飛起來以後，穿過金色圈圈。</li>
+          <li>碰到東西只會輕輕彈開。沒有可怕的失敗。星星會記在這台裝置裡。</li>
+          <li>飛完前面的關，就會打開後面的飛行關。星星夠了可以換飛機顏色和貼紙。</li>
         </ul>
         <div class="actions">
           <button type="button" class="cta" id="btn-help-back">返回</button>
+        </div>
+      </section>
+      <section class="card" data-screen="levels" hidden>
+        <p class="kicker">選一關</p>
+        <h2>今天飛哪一班</h2>
+        <div id="level-list"></div>
+        <div class="actions">
+          <button type="button" class="cta" id="btn-levels-back">返回</button>
+        </div>
+      </section>
+      <section class="card" data-screen="hangar" hidden>
+        <p class="kicker">我的飛機</p>
+        <h2>顏色和貼紙</h2>
+        <p class="deck" id="hangar-note">收集星星就能解鎖。</p>
+        <div id="livery-list" class="swatches"></div>
+        <p class="kicker hangar-label">貼紙</p>
+        <div id="sticker-list" class="chips"></div>
+        <div class="actions">
+          <button type="button" class="cta" id="btn-hangar-back">好</button>
         </div>
       </section>
       <section class="card" data-screen="pause" hidden>
@@ -109,9 +136,10 @@ export function createUI(root) {
         </div>
       </section>
       <section class="card result" data-screen="clear" hidden>
-        <p class="kicker" id="clear-kicker">準時起飛</p>
+        <p class="kicker" id="clear-kicker">飛完了</p>
         <h2 id="clear-title">晨間離場</h2>
         <div class="stars" id="clear-stars" aria-label="星等"></div>
+        <p class="deck" id="clear-extra" hidden></p>
         <ul class="stats" id="clear-stats"></ul>
         <div class="actions">
           <button type="button" class="cta" id="btn-next">下一關</button>
@@ -129,8 +157,8 @@ export function createUI(root) {
         </div>
       </section>
       <section class="card result fail" data-screen="fail" hidden>
-        <p class="kicker">航班取消</p>
-        <h2 id="fail-reason">時間到</h2>
+        <p class="kicker">沒關係</p>
+        <h2 id="fail-reason">再來一次就好</h2>
         <ul class="stats" id="fail-stats"></ul>
         <div class="actions">
           <button type="button" class="cta" id="btn-retry"><img class="icon" src="${ICON}retry.svg" alt="">重試本關</button>
@@ -151,6 +179,26 @@ export function createUI(root) {
   const canvas = q('#view');
   const map = q('#map');
   let lastClear = null;
+  let toastTimer = 0;
+  let onLevelPick = () => {};
+  let onLiveryPick = () => {};
+  let onStickerPick = () => {};
+
+  q('#level-list').addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-level]');
+    if (!btn || btn.disabled) return;
+    onLevelPick(Number(btn.dataset.level));
+  });
+  q('#livery-list').addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-livery]');
+    if (!btn || btn.disabled) return;
+    onLiveryPick(btn.dataset.livery);
+  });
+  q('#sticker-list').addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-sticker]');
+    if (!btn || btn.disabled) return;
+    onStickerPick(btn.dataset.sticker);
+  });
 
   function show(name) {
     for (const screen of screens) screen.hidden = screen.dataset.screen !== name;
@@ -205,9 +253,9 @@ export function createUI(root) {
     },
     setFlight(info) {
       q('#hud-level').textContent = info.level;
-      q('#hud-meta').textContent = `${info.flight} · 機位 B1 → 跑道 36`;
+      q('#hud-meta').textContent = info.meta || info.flight || '';
       q('#hud-time').textContent = info.time;
-      q('#hud-time').parentElement.classList.toggle('danger', info.urgent);
+      q('#hud-time').parentElement.classList.toggle('danger', !!info.urgent);
       q('#hud-score').textContent = String(info.score);
       q('#hud-speed').textContent = String(info.speed);
       q('#hud-alt').textContent = String(info.alt);
@@ -226,41 +274,93 @@ export function createUI(root) {
       }
       q('#hud-rotate').hidden = !info.rotate;
       q('#hud-hint').hidden = !!info.hideHint;
+      const pointer = q('#hud-pointer');
+      const hidePointer = !!info.guideHidden || !Number.isFinite(info.guide);
+      pointer.hidden = hidePointer;
+      if (!hidePointer) pointer.style.transform = `rotate(${-info.guide}rad)`;
       const starMode = Number.isFinite(info.stars);
       strikes.classList.toggle('as-stars', starMode);
-      strikes.setAttribute('aria-label', starMode ? '本關星星' : '受損');
-      const filled = starMode ? info.stars : info.strikes;
+      strikes.setAttribute('aria-label', starMode ? '本關星星' : '愛心');
+      const filled = starMode ? info.stars : Math.max(0, 3 - Math.min(3, info.bumps || 0));
       [...strikes.children].forEach((pip, i) => {
         pip.classList.toggle('used', i < filled);
-        pip.style.backgroundImage = starMode
-          ? `url(${ICON}${i < filled ? 'star' : 'star-empty'}.svg)`
-          : '';
+        const src = starMode
+          ? `${ICON}${i < filled ? 'star' : 'star-empty'}.svg`
+          : `${ICON}${i < filled ? 'heart' : 'heart-empty'}.svg`;
+        pip.style.backgroundImage = `url("${src}")`;
       });
     },
     setDamage(on) {
       q('#damage').classList.toggle('on', on);
     },
-    fillClear({ title, rows, last, stars }) {
+    fillClear({ title, rows, last, stars, cheer, extra }) {
       lastClear = stars;
+      q('#clear-kicker').textContent = cheer || '飛完了';
       q('#clear-title').textContent = title;
       q('#clear-stars').innerHTML = starsHtml(stars);
       q('#clear-stats').innerHTML = rowsHtml(rows);
+      const extraEl = q('#clear-extra');
+      extraEl.hidden = !extra;
+      extraEl.textContent = extra || '';
       q('#btn-next').textContent = last ? '查看總成績' : '下一關';
     },
-    fillWin(score, stars, maxStars) {
-      let title = '三班都起飛了';
-      let deck = '辛苦了，小機長。下次再挑戰更多星星吧！';
+    fillWin({ score, stars, maxStars }) {
+      let title = '全部飛完了';
+      let deck = '你是今天的小機長。可以再飛一次，換顏色、拿更多星星。';
       if (stars >= maxStars) {
-        title = '三班都準時離場';
-        deck = '今天的小機長，就是你。滿分喔！';
-      } else if (stars >= 6) {
+        title = '每顆星都拿到了';
+        deck = '太厲害了！小機長，這是滿分。';
+      } else if (stars >= Math.ceil(maxStars * 0.6)) {
         title = '飛得真漂亮';
-        deck = '好多星星喔！再練習一下，下次就可以全滿了。';
+        deck = '好多星星。再玩一關，可以拿更多。';
       }
       q('#win-title').textContent = title;
       q('#win-deck').textContent = deck;
-      q('#win-score').textContent = `總分 ${score}`;
-      q('#win-stars').innerHTML = `${starsHtml(Math.min(3, Math.round((stars / maxStars) * 3)))}<small>${stars}／${maxStars} 顆星</small>`;
+      q('#win-score').textContent = `分數 ${score}`;
+      q('#win-stars').innerHTML = `${starsHtml(Math.min(3, Math.round((stars / Math.max(1, maxStars)) * 3)))}<small>${stars}／${maxStars} 顆星</small>`;
+    },
+    setCareer(text) {
+      q('#title-career').textContent = text;
+    },
+    setToast(text) {
+      const el = q('#toast');
+      el.hidden = false;
+      el.textContent = text;
+      el.classList.remove('pop');
+      void el.offsetWidth;
+      el.classList.add('pop');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.hidden = true; }, 780);
+    },
+    fillLevels(items) {
+      q('#level-list').innerHTML = items.map((item) => `
+        <button type="button" class="level-btn" data-level="${item.index}" ${item.unlocked ? '' : 'disabled'}>
+          <span class="lv-name">${item.index + 1}. ${item.name}</span>
+          ${item.unlocked
+            ? `<span class="mini-stars">${starsHtml(item.stars)}</span>`
+            : '<small>還沒解鎖</small>'}
+        </button>
+      `).join('');
+    },
+    fillHangar({ liveries, stickers, livery, sticker, stars }) {
+      q('#hangar-note').textContent = `現在有 ${stars} 顆星。再收集就能換新的。`;
+      q('#livery-list').innerHTML = liveries.map((item) => `
+        <div class="swatch-wrap">
+          <button type="button" class="swatch ${item.id === livery ? 'is-on' : ''}" data-livery="${item.id}" style="background:${item.tint}" ${item.unlocked ? '' : 'disabled'} aria-label="${item.name}"></button>
+          <span>${item.name}</span>
+          ${item.unlocked ? '' : `<small>${item.need} 顆星</small>`}
+        </div>
+      `).join('');
+      q('#sticker-list').innerHTML = stickers.map((item) => `
+        <button type="button" class="chip-pick ${item.id === sticker ? 'is-on' : ''}" data-sticker="${item.id}" ${item.unlocked ? '' : 'disabled'}>
+          ${item.name}${item.unlocked ? '' : ` · ${item.need}`}
+        </button>
+      `).join('');
+    },
+    bindPicks(handlers) {
+      onLevelPick = handlers.level || onLevelPick;
+      onLiveryPick = handlers.livery || onLiveryPick;
+      onStickerPick = handlers.sticker || onStickerPick;
     },
     fillFail(reason, rows) {
       q('#fail-reason').textContent = reason;

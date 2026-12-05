@@ -120,6 +120,48 @@ function fenceRuns() {
   return out;
 }
 
+function addHorizon(scene) {
+  const sea = new THREE.Mesh(
+    new THREE.CircleGeometry(1680, 40),
+    new THREE.MeshLambertMaterial({ color: 0x8ec4d8 }),
+  );
+  sea.rotation.x = -Math.PI / 2;
+  sea.position.y = -0.45;
+  sea.receiveShadow = false;
+  scene.add(sea);
+
+  const islands = [
+    { x: 30, z: 640, r: 230, color: 0x8baa52 },
+    { x: -150, z: 480, r: 90, color: 0x7f9a48 },
+    { x: 180, z: 400, r: 70, color: 0x8baa52 },
+  ];
+  for (const isle of islands) {
+    const mesh = new THREE.Mesh(
+      new THREE.CircleGeometry(isle.r, 28),
+      new THREE.MeshLambertMaterial({ color: isle.color }),
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(isle.x, -0.02, isle.z);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
+
+  const hillMat = new THREE.MeshLambertMaterial({ color: 0x658049 });
+  const hills = [
+    { x: 40, z: 700, s: 1.4 },
+    { x: -20, z: 560, s: 0.8 },
+    { x: 90, z: 500, s: 1 },
+    { x: -80, z: 620, s: 0.7 },
+  ];
+  for (const hill of hills) {
+    const mesh = new THREE.Mesh(new THREE.ConeGeometry(16, 18, 7), hillMat);
+    mesh.position.set(hill.x, 6, hill.z);
+    mesh.scale.setScalar(hill.s);
+    mesh.castShadow = false;
+    scene.add(mesh);
+  }
+}
+
 export function buildWorld(scene, assets) {
   const grass = new THREE.Mesh(
     new THREE.CircleGeometry(520, 48),
@@ -252,8 +294,11 @@ export function buildWorld(scene, assets) {
     circles.push({ x, z, r: radius, h: 14 });
   }
 
+  addHorizon(scene);
+
   const traffic = {};
-  for (const key of ['tanker', 'bus', 'followme']) {
+  // The fuel tanker is not driven on the roads. Static fuel-farm tanks stay.
+  for (const key of ['bus']) {
     const obj = cloneVehicle(assets, key, 0, 0, 0);
     obj.visible = false;
     obj.traverse((node) => {
