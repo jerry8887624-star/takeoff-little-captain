@@ -96,6 +96,7 @@ gh api --method POST /repos/<你的帳號>/takeoff-little-captain/pages -f build
 | `?spawn=cp5` | Start just before checkpoint 5 |
 | `?spawn=tower` | Start on the runway about 30 m from the control tower, facing it |
 | `?spawn=truck` | Start on the taxiway, beside the service road |
+| `?spawn=bump` | Face the parked airliner. Push the throttle to hit it once. Does not save |
 | `?spawn=sky` | Start airborne, aimed at the first cloud ring (`?level=5` or `6`) |
 | `?spawn=land` | Start on short final for the landing flight (`?level=7`) |
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  START, LEVELS, LIVERIES, STICKERS, TRAFFIC, SPAWNS,
+  START, LEVELS, LIVERIES, STICKERS, TRAFFIC, SPAWNS, PAVEMENT,
   onPavement, onRunway, wrapAngle, clampInBounds, BOUNDS, AIR_BOUNDS,
 } from './course.js';
 import { formatTime, wantsTouch } from './ui.js';
@@ -9,6 +9,7 @@ import { createSave } from './save.js';
 
 const ROTATE_SPEED = 28;
 const FUSE_HALF = 7.2;
+const WING = 6.2;
 
 function clamp(v, a, b) {
   return Math.max(a, Math.min(b, v));
@@ -162,6 +163,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   let yielded = false;
   let cpArmed = false;
   let armedHit = true;
+  let offRoad = 0;
   let airMode = false;
   let landing = false;
   let forceLand = false;
@@ -389,6 +391,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     yielded = false;
     cpArmed = false;
     armedHit = true;
+    offRoad = 0;
     airMode = false;
     landing = false;
     forceLand = false;
@@ -432,6 +435,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
         const maxCp = spec.goal === 'taxi' ? Math.max(0, activeCps.length - 1) : activeCps.length;
         cpIndex = Math.max(0, Math.min(maxCp, spawn.cp));
       }
+      if (Number.isFinite(spawn.speed)) speed = spawn.speed;
       const flight = spec.goal === 'rings' || spec.goal === 'land';
       if (spawn.air && flight) {
         airMode = true;
@@ -553,7 +557,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
         ['飛完了', '好棒'],
         ['碰撞', bumps ? `${bumps} 次` : '沒有'],
         ['撿到', picksTotal ? `${picked}／${picksTotal}` : '—'],
-        ['分數', String(bankPlus())],
+        ['分數', String(run)],
       ],
     };
     levelStars[levelIndex] = stars;
@@ -580,7 +584,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       last: levelIndex >= LEVELS.length - 1,
       cheer: pending.cheer,
       extra: pending.extra,
-      rows: pending.rows.map((row) => (row[0] === '分數' ? ['分數', String(bank)] : row)),
+      rows: pending.rows,
     });
     ui.show('clear');
     ui.setCallout(null);
@@ -633,12 +637,31 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       if (alt > circle.h) continue;
       consider(segmentExitCircle(seg.ax, seg.az, seg.bx, seg.bz, circle.x, circle.z, circle.r + 0.6));
     }
+    const rightX = Math.cos(heading);
+    const rightZ = -Math.sin(heading);
+    const wings = [0, WING, -WING].map((side) => ({ x: x + rightX * side, z: z + rightZ * side }));
     for (const mover of movers) {
-      consider(segmentExitCircle(
-        seg.ax, seg.az, seg.bx, seg.bz,
-        mover.slot.obj.position.x, mover.slot.obj.position.z,
-        mover.r + 1.5,
-      ));
+      const obj = mover.slot.obj;
+      const yaw = obj.rotation.y;
+      const ax = Math.sin(yaw);
+      const az = Math.cos(yaw);
+      const scale = obj.scale.x || 1;
+      const half = 7.2 * scale;
+      const radius = mover.r * scale;
+      for (const along of [-0.72, -0.36, 0, 0.36, 0.72]) {
+        const cx = obj.position.x + ax * half * along;
+        const cz = obj.position.z + az * half * along;
+        const body = segmentExitCircle(seg.ax, seg.az, seg.bx, seg.bz, cx, cz, radius);
+        if (body) consider({ ...body, vehicle: true });
+        for (const wing of wings) {
+          let nx = wing.x - cx;
+          let nz = wing.z - cz;
+          const dist = Math.hypot(nx, nz);
+          if (dist >= radius) continue;
+          if (dist < 1e-4) consider({ nx: 1, nz: 0, pen: radius, vehicle: true });
+          else consider({ nx: nx / dist, nz: nz / dist, pen: radius - dist, vehicle: true });
+        }
+      }
     }
     return worst;
   }
@@ -662,7 +685,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     pushOutOfColliders();
     speed *= first ? 0.62 : 0.4;
     pressLatch = 0.55;
-    return { closing, first };
+    return { closing, first, vehicle: !!hit.vehicle };
   }
 
   function bump() {
@@ -836,7 +859,8 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     heading = wrapAngle(heading + appliedSteer * yawRate(speed) * dt);
 
     const cpDone = cpIndex >= activeCps.length;
-    if (!cpDone && Math.abs(appliedSteer) < 0.12) {
+    const bumpTest = spawnName === 'bump';
+    if (!bumpTest && !cpDone && Math.abs(appliedSteer) < 0.12) {
       const cp = activeCps[cpIndex];
       softenHeading(dt, Math.atan2(cp.x - x, cp.z - z), 0.28, 8);
     }
@@ -868,6 +892,19 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
         speed *= 0.55;
       }
     }
+    if (!airMode && alt < 1.2 && !onPavement(x, z)) {
+      offRoad += dt;
+      if (offRoad > 3) {
+        const back = nearestRoad(x, z);
+        const dx = back.x - x;
+        const dz = back.z - z;
+        const dist = Math.hypot(dx, dz) || 1;
+        const steerScale = 1 - Math.min(1, Math.abs(appliedSteer) * 1.4);
+        x += (dx / dist) * 2.2 * dt * (0.35 + steerScale);
+        z += (dz / dist) * 2.2 * dt * (0.35 + steerScale);
+        softenHeading(dt, Math.atan2(dx, dz), 0.7, 1.6);
+      }
+    } else offRoad = 0;
 
     if (rolling && control.throttle > 0.82 && speed >= ROTATE_SPEED) rotating = true;
     if (rotating) {
@@ -901,10 +938,15 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       const contact = resolveContact();
       if (!contact) {
         if (invuln <= 0) armedHit = true;
-      } else if (armedHit && invuln <= 0 && contact.closing > 7.5 && onPavement(x, z)) {
-        // One contact, one heart, until the plane is clear again.
-        bump();
-        armedHit = false;
+      } else if (armedHit && invuln <= 0 && (contact.vehicle || onPavement(x, z))) {
+        // A wing brushing the bus has a sideways normal, so closing speed along
+        // that normal stays small. Use the plane's own speed for vehicles.
+        const impact = contact.vehicle ? Math.max(contact.closing, speed * 0.7) : contact.closing;
+        const needed = contact.vehicle ? 2.4 : 7.5;
+        if (impact > needed) {
+          bump();
+          armedHit = false;
+        }
       }
     }
     noteYield();
@@ -1045,7 +1087,23 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     ui.setToast('再對準跑道');
   }
 
+  function nearestRoad(px, pz) {
+    let best = { x: px, z: pz };
+    let bestD = Infinity;
+    for (const rect of PAVEMENT) {
+      const cx = Math.min(rect.maxX, Math.max(rect.minX, px));
+      const cz = Math.min(rect.maxZ, Math.max(rect.minZ, pz));
+      const d = (px - cx) * (px - cx) + (pz - cz) * (pz - cz);
+      if (d < bestD) {
+        bestD = d;
+        best = { x: cx, z: cz };
+      }
+    }
+    return best;
+  }
+
   function currentTarget() {
+    if (!airMode && alt < 2 && !onPavement(x, z)) return nearestRoad(x, z);
     if (landing) return { x: 0, z: Math.max(12, z - 48) };
     if (cpIndex < activeCps.length) return activeCps[cpIndex];
     if (ringIndex < rings.length) return rings[ringIndex];
@@ -1099,7 +1157,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       meta: `${spec.flight} · ${goalLabel}`,
       time: formatTime(elapsed),
       urgent: false,
-      score: bank + run,
+      score: run,
       speed: Math.round(travel),
       throttle: Math.round((phase === 'play' && !bot ? input.peekThrottle() : (airMode ? 0.7 : 0)) * 100),
       alt: spec.goal === 'land' && (phase === 'rollout' || phase === 'clearing' || phase === 'clear' || alt < 1) ? 0 : Math.round(alt),
@@ -1612,7 +1670,8 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   ui.on('#btn-start', () => {
     bank = 0;
     levelStars = [];
-    beginLevel(continueIndex());
+    const picked = Number.isFinite(debugLevel) && debugLevel > 0;
+    beginLevel(picked ? startingLevel() : continueIndex());
   });
   ui.on('#btn-levels', () => {
     phase = 'levels';

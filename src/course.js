@@ -192,10 +192,10 @@ export const TRAFFIC = {
   // so the crossing happens in front of the player.
   bus: {
     model: 'bus',
-    from: { x: -64, z: 26 },
+    from: { x: -92, z: 26 },
     to: { x: -28, z: 26 },
-    r: 5.6,
-    hold: 22,
+    r: 3.4,
+    hold: 24,
     once: true,
   },
 };
@@ -230,6 +230,8 @@ export const SPAWNS = {
   cp5: { x: -38, z: -8, heading: Math.PI / 2, cp: 4 },
   tower: { x: 9, z: 86, heading: Math.PI / 2, cp: 0 },
   truck: { x: -50, z: 32, heading: Math.PI, cp: 2 },
+  // Far enough from the parked airliner that a throttle run reaches it above walking speed.
+  bump: { x: -64, z: 24, heading: -Math.PI / 2, cp: 1 },
   sky: { x: 0, z: 220, heading: 0, cp: 99, alt: 24, speed: 40, air: true },
   land: { x: 6, z: 205, heading: Math.PI, cp: 99, alt: 20, speed: 34, air: true, landing: true },
 };

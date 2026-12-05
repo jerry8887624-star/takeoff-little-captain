@@ -404,30 +404,35 @@ body.show-touch .instruments { justify-content: center; }
   }
   body.show-touch .instruments { justify-content: flex-start; }
 }
-/* Phone landscape: keep speed and altitude off the airplane, above the wheel. */
+/* Phone landscape: minimap above the wheel, speed and altitude beside it. */
 @media (orientation: landscape) and (max-height: 560px) {
-  body.show-touch .instruments {
+  body.show-touch .minimap {
+    display: block;
     position: fixed;
     left: max(8px, env(safe-area-inset-left));
-    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 112px);
-    top: auto;
     right: auto;
+    width: 72px;
+    height: 72px;
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 112px);
+  }
+  body.show-touch .instruments {
+    position: fixed;
+    left: calc(max(8px, env(safe-area-inset-left)) + 84px);
+    right: auto;
+    top: auto;
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 112px);
     z-index: 5;
     flex-direction: column;
     align-items: flex-start;
     gap: 6px;
     pointer-events: none;
   }
-  body.show-touch .meter { min-height: 36px; padding: 2px 10px 2px 4px; }
-  body.show-touch .meter .val { font-size: 18px; }
+  body.show-touch .meter { min-height: 32px; padding: 2px 8px 2px 4px; }
+  body.show-touch .meter .val { font-size: 16px; }
   body.show-touch .meter .unit { display: none; }
 }
 @media (max-height: 520px) {
   .flight-cluster { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; }
-  body.show-touch .minimap {
-    width: 88px; height: 88px;
-    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 116px);
-  }
   .stick { width: 104px; height: 104px; }
   .stick-knob { width: 44px; height: 44px; }
   .throttle { height: 96px; width: 56px; }
