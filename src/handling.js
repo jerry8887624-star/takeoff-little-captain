@@ -2,22 +2,28 @@
 
 export function yawRate(speedMs) {
   const kmh = Math.max(0, speedMs * 3.6);
-  const deg = 52 * Math.exp(-kmh / 28) + 11;
+  // More yaw at taxi speed so a small correction still turns the nose.
+  const deg = 70 * Math.exp(-kmh / 34) + 18;
   return (deg * Math.PI) / 180;
+}
+
+/** Constant, gentle yaw once airborne. Full stick is a slow arcade turn, not a snap. */
+export function airYawRate() {
+  return (62 * Math.PI) / 180;
 }
 
 /** Stick returns to center when released, and does not slam to full lock on a tap. */
 export function smoothSteer(current, target, dt) {
-  const rate = target === 0 ? 5.2 : 8.5;
+  const rate = target === 0 ? 6.5 : 11;
   let next = current + (target - current) * Math.min(1, dt * rate);
   if (target === 0 && Math.abs(next) < 0.02) next = 0;
   return Math.max(-1, Math.min(1, next));
 }
 
-/** Low throttle stays at a walking taxi, full throttle is still well under takeoff roll. */
+/** Low throttle stays at a walking taxi. Full throttle is still well under takeoff roll. */
 export function taxiCap(throttle) {
-  if (throttle < 0.04) return 0.4;
-  return 1.5 + throttle * 10.2;
+  if (throttle < 0.04) return 0.8;
+  return 2.4 + throttle * 7.6;
 }
 
 export function pointExit(px, pz, box, pad = 0) {

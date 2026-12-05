@@ -150,7 +150,13 @@ export function createInput(dom, hooks) {
       const brakeOn = brakeTouch || keys.has('Space');
       brake.classList.toggle('held', brakeOn);
       setKnob();
-      return { steer, throttle, brake: brakeOn };
+      // Knob space is "finger / key direction": left is negative.
+      // Heading space is the opposite: positive steer increases heading,
+      // which swings the nose toward world +X. The chase camera looks along
+      // the nose from behind, and in that view world +X is the left side of
+      // the screen (Three.js camera +X axis points to world -X when it looks
+      // toward +Z). Negating here makes left-on-screen match left-on-the-stick.
+      return { steer: -steer, throttle, brake: brakeOn };
     },
     peekThrottle() {
       return throttle;
@@ -161,7 +167,9 @@ export function createInput(dom, hooks) {
     },
     show(steer, throttleValue, brakeOn) {
       throttle = throttleValue;
-      steerTouch = steer;
+      // `steer` is heading space (positive = screen left). The knob leans
+      // the way the nose should go, so screen-left is a negative offset.
+      steerTouch = -steer;
       touchingSteer = Math.abs(steer) > 0.02;
       brake.classList.toggle('held', brakeOn);
       setKnob();

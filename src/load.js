@@ -39,14 +39,13 @@ export const ASSETS = [
   { key: 'followme', file: 'followme.glb', id: 'follow-me-car-b3c6a5', title: 'Follow-Me Car' },
   { key: 'tug', file: 'tug.glb', id: 'baggage-tug-fb69f7', title: 'Baggage Tug' },
   { key: 'bus', file: 'bus.glb', id: 'apron-passenger-bus-c46aef', title: 'Apron Passenger Bus' },
-  { key: 'tanker', file: 'tanker.glb', id: 'aviation-fuel-tanker-truck-37ed29', title: 'Aviation Fuel Tanker Truck' },
   { key: 'catering', file: 'catering.glb', id: 'catering-truck-496150', title: 'Catering Truck' },
   { key: 'pushback', file: 'pushback.glb', id: 'pushback-tug-8eab46', title: 'Pushback Tug' },
 ];
 
 const VEHICLES = new Set([
   'bizjet', 'airliner', 'turboprop', 'lightplane', 'heli',
-  'followme', 'tug', 'bus', 'tanker', 'catering', 'pushback',
+  'followme', 'tug', 'bus', 'catering', 'pushback',
 ]);
 
 function prepareMaterials(root) {
