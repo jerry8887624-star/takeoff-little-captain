@@ -99,4 +99,4 @@ gh api --method POST /repos/<你的帳號>/takeoff-little-captain/pages -f build
 | `?spawn=sky` | Start airborne, aimed at the first cloud ring (`?level=5` or `6`) |
 | `?spawn=land` | Start on short final for the landing flight (`?level=7`) |
 
-`?spawn=` works with `?level=1..7`. The game jumps straight into play, skipping the countdown. Progress saved in the browser is kept; a QA link does not lock levels.
+`?spawn=` works with `?level=1..7`. The game jumps straight into play, skipping the countdown. `?level=`, `?spawn=`, `?bot`, `?win=` and `?final=` do not write stars or unlock levels.

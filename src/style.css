@@ -404,6 +404,24 @@ body.show-touch .instruments { justify-content: center; }
   }
   body.show-touch .instruments { justify-content: flex-start; }
 }
+/* Phone landscape: keep speed and altitude off the airplane, above the wheel. */
+@media (orientation: landscape) and (max-height: 560px) {
+  body.show-touch .instruments {
+    position: fixed;
+    left: max(8px, env(safe-area-inset-left));
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 112px);
+    top: auto;
+    right: auto;
+    z-index: 5;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    pointer-events: none;
+  }
+  body.show-touch .meter { min-height: 36px; padding: 2px 10px 2px 4px; }
+  body.show-touch .meter .val { font-size: 18px; }
+  body.show-touch .meter .unit { display: none; }
+}
 @media (max-height: 520px) {
   .flight-cluster { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; }
   body.show-touch .minimap {

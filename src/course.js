@@ -128,8 +128,9 @@ export const LEVELS = [
     flight: 'QK256',
     goal: 'takeoff',
     par: 180,
-    brief: '巴士會慢慢開過。停一下，等它過去再起飛。',
-    traffic: [{ id: 'bus', speed: 4 }],
+    brief: '巴士會從前面開過。停下來等它過去，再起飛。',
+    yield: true,
+    traffic: [{ id: 'bus', speed: 4.2 }],
     checkpoints: CHECKPOINTS,
     collectibles: [
       { x: -50, y: 1.7, z: 50, kind: 'star' },
@@ -187,7 +188,16 @@ export const LEVELS = [
 ];
 
 export const TRAFFIC = {
-  bus: { model: 'bus', from: { x: -78, z: -8 }, to: { x: -8, z: -8 }, r: 2.3 },
+  // Crosses the north–south taxiway once, and waits until the plane is close
+  // so the crossing happens in front of the player.
+  bus: {
+    model: 'bus',
+    from: { x: -64, z: 26 },
+    to: { x: -28, z: 26 },
+    r: 5.6,
+    hold: 22,
+    once: true,
+  },
 };
 
 export function cellsOf(rect) {

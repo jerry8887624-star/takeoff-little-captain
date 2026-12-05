@@ -157,7 +157,11 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   let picksTotal = 0;
   let picked = 0;
   let ringIndex = 0;
+  let ringsPassed = 0;
   let ringsMissed = 0;
+  let yielded = false;
+  let cpArmed = false;
+  let armedHit = true;
   let airMode = false;
   let landing = false;
   let forceLand = false;
@@ -166,6 +170,9 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   let rollout = 0;
   let bumps = 0;
   let elapsed = 0;
+  let travel = 0;
+  let travelX = START.x;
+  let travelZ = START.z;
   let airTarget = 24;
   let run = 0;
   let bank = 0;
@@ -287,7 +294,11 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
         len: Math.hypot(def.to.x - def.from.x, def.to.z - def.from.z),
         t: 0,
         dir: 1,
+        hold: def.hold || 0,
+        once: !!def.once,
+        released: !def.hold,
       });
+      slot.obj.scale.setScalar(item.id === 'bus' ? 1.25 : 1);
       slot.obj.visible = true;
     }
   }
@@ -373,7 +384,11 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     bumps = 0;
     picked = 0;
     ringIndex = 0;
+    ringsPassed = 0;
     ringsMissed = 0;
+    yielded = false;
+    cpArmed = false;
+    armedHit = true;
     airMode = false;
     landing = false;
     forceLand = false;
@@ -411,8 +426,14 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       x = spawn.x;
       z = spawn.z;
       heading = spawn.heading;
-      if (Number.isFinite(spawn.cp)) cpIndex = Math.max(0, Math.min(activeCps.length, spawn.cp));
-      if (spawn.air) {
+      if (Number.isFinite(spawn.cp)) {
+        // A taxi lesson still has to reach its last gate. Spawning inside a
+        // finished route must not clear the level on the first frame.
+        const maxCp = spec.goal === 'taxi' ? Math.max(0, activeCps.length - 1) : activeCps.length;
+        cpIndex = Math.max(0, Math.min(maxCp, spawn.cp));
+      }
+      const flight = spec.goal === 'rings' || spec.goal === 'land';
+      if (spawn.air && flight) {
         airMode = true;
         rotating = true;
         alt = spawn.alt ?? 24;
@@ -421,6 +442,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
         if (spawn.landing) {
           landing = true;
           ringIndex = rings.length;
+          ringsPassed = rings.length;
         } else {
           while (ringIndex < rings.length) {
             const item = rings[ringIndex];
@@ -428,9 +450,13 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
             if (along > -5) break;
             ringIndex += 1;
           }
+          ringsPassed = ringIndex;
         }
       }
     }
+    travelX = x;
+    travelZ = z;
+    travel = Math.abs(speed) * 3.6;
     applySky(index);
     applyLivery(save.livery());
     applyPose();
@@ -498,7 +524,8 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     if (bumps <= 1) stars += 1;
     const collectOk = picksTotal === 0 || picked >= Math.ceil(picksTotal * 0.6);
     const timeOk = !(spec.par > 0) || elapsed <= spec.par;
-    if (bumps === 0 && collectOk && timeOk && ringsMissed === 0) stars += 1;
+    const yieldOk = !spec.yield || yielded;
+    if (bumps === 0 && collectOk && timeOk && ringsMissed === 0 && yieldOk) stars += 1;
     return Math.min(3, stars);
   }
 
@@ -508,7 +535,11 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     const stars = rateStars();
     const clean = bumps === 0 ? 350 : 0;
     run += 500 + clean + picked * 80 + Math.round(Math.max(0, (spec.par || 0) - elapsed) * 3);
-    const rec = save.record(levelIndex, stars, bankPlus(), LEVELS.length);
+    // Practice links (?level=, ?spawn=, ?bot, result screens) must not unlock
+    // the real saved career. Only a normal start from the title menu writes.
+    const rec = freePlay
+      ? { justUnlocked: false, colors: [], stickers: [] }
+      : save.record(levelIndex, stars, bankPlus(), LEVELS.length);
     const extraBits = [];
     if (rec.justUnlocked) extraBits.push('下一關打開了。');
     if (rec.colors.length) extraBits.push(`可以換「${rec.colors.join('、')}」顏色了。`);
@@ -539,6 +570,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   }
 
   function openClear() {
+    if (specNow().goal === 'land') alt = 0;
     bank += run;
     run = 0;
     phase = 'clear';
@@ -656,26 +688,53 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     }
   }
 
+  function placeMover(mover) {
+    const u = mover.len ? mover.t / mover.len : 0;
+    const px = mover.from.x + (mover.to.x - mover.from.x) * u;
+    const pz = mover.from.z + (mover.to.z - mover.from.z) * u;
+    const face = Math.atan2((mover.to.x - mover.from.x) * mover.dir, (mover.to.z - mover.from.z) * mover.dir);
+    const obj = mover.slot.obj;
+    obj.position.set(px, 0.05, pz);
+    obj.rotation.y = face - mover.slot.nose;
+    const rollingBus = mover.released && mover.speed > 0;
+    mover.slot.spin = (mover.slot.spin || 0) + (rollingBus ? mover.speed : 0) * dtMove * 1.7;
+    for (const wheel of mover.slot.wheels) wheel.rotation.x = mover.slot.spin;
+  }
+
+  let dtMove = 0;
+
   function updateTraffic(dt) {
+    dtMove = dt;
     for (const mover of movers) {
-      mover.t += mover.dir * mover.speed * dt;
-      if (mover.t > mover.len) {
-        mover.t = mover.len;
-        mover.dir = -1;
-      } else if (mover.t < 0) {
-        mover.t = 0;
-        mover.dir = 1;
+      if (!mover.released) {
+        const mx = (mover.from.x + mover.to.x) / 2;
+        const mz = (mover.from.z + mover.to.z) / 2;
+        if (Math.hypot(mx - x, mz - z) < mover.hold) mover.released = true;
       }
-      const u = mover.len ? mover.t / mover.len : 0;
-      const px = mover.from.x + (mover.to.x - mover.from.x) * u;
-      const pz = mover.from.z + (mover.to.z - mover.from.z) * u;
-      const face = Math.atan2((mover.to.x - mover.from.x) * mover.dir, (mover.to.z - mover.from.z) * mover.dir);
-      const obj = mover.slot.obj;
-      obj.position.set(px, 0.05, pz);
-      obj.rotation.y = face - mover.slot.nose;
-      mover.slot.spin = (mover.slot.spin || 0) + mover.speed * dt * 1.7;
-      for (const wheel of mover.slot.wheels) wheel.rotation.x = mover.slot.spin;
+      if (mover.released && mover.speed > 0) {
+        mover.t += mover.dir * mover.speed * dt;
+        if (mover.t > mover.len) {
+          mover.t = mover.len;
+          if (mover.once) mover.speed = 0;
+          else mover.dir = -1;
+        } else if (mover.t < 0) {
+          mover.t = 0;
+          mover.dir = 1;
+        }
+      }
+      placeMover(mover);
     }
+  }
+
+  function noteYield() {
+    if (!specNow().yield || yielded) return;
+    const bus = movers.find((item) => item.id === 'bus');
+    if (!bus) return;
+    const bx = bus.slot.obj.position.x;
+    const bz = bus.slot.obj.position.z;
+    const onLane = bx > -62 && bx < -38;
+    const waiting = speed < 2.4 && z > bz - 4 && z < bz + 36;
+    if (onLane && waiting) yielded = true;
   }
 
   function hazardAhead() {
@@ -687,7 +746,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       const dz = mover.slot.obj.position.z - z;
       const ahead = dx * fx + dz * fz;
       const lat = Math.abs(dx * Math.cos(heading) - dz * Math.sin(heading));
-      if (ahead > 1 && ahead < 26 && lat < 10) return true;
+      if (ahead > 0.5 && ahead < 34 && lat < 14) return true;
     }
     return false;
   }
@@ -713,39 +772,26 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   }
 
   function checkRings() {
-    let guard = 0;
-    while (ringIndex < rings.length && guard < 4) {
-      guard += 1;
-      const item = rings[ringIndex];
-      const dx = item.x - x;
-      const dy = item.y - alt;
-      const dz = item.z - z;
-      if (Math.hypot(dx, dy, dz) <= item.r) {
-        ringIndex += 1;
-        run += 100;
-        audio.checkpoint();
-        ui.setToast('好棒！');
-        burst();
-        continue;
+    if (!rings.length || ringIndex >= rings.length) return;
+    const item = rings[ringIndex];
+    const dx = item.x - x;
+    const dy = item.y - alt;
+    const dz = item.z - z;
+    if (Math.hypot(dx, dy, dz) > item.r) return;
+    ringIndex += 1;
+    ringsPassed += 1;
+    run += 100;
+    audio.checkpoint();
+    ui.setToast('好棒！');
+    burst();
+    if (ringsPassed < rings.length || phase !== 'play') return;
+    if (specNow().goal === 'land') {
+      if (!landing) {
+        landing = true;
+        ui.setToast('準備落地');
+        if (bot) console.log('[bot] LAND');
       }
-      const along = dx * Math.sin(heading) + dz * Math.cos(heading);
-      if (along < -32) {
-        ringIndex += 1;
-        ringsMissed += 1;
-        ui.setToast('沒關係，下一圈');
-        continue;
-      }
-      break;
-    }
-    if (ringIndex >= rings.length && phase === 'play') {
-      if (specNow().goal === 'land') {
-        if (!landing) {
-          landing = true;
-          ui.setToast('準備落地');
-          if (bot) console.log('[bot] LAND');
-        }
-      } else if (airMode) finishLevel();
-    }
+    } else if (airMode && specNow().goal === 'rings') finishLevel();
   }
 
   function autopilot() {
@@ -833,16 +879,16 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       pitch += (noseUp - pitch) * Math.min(1, dt * 3);
     }
 
-    if (phase === 'play') {
-      let guard = 0;
-      while (cpIndex < activeCps.length && guard < 3) {
-        guard += 1;
-        const cp = activeCps[cpIndex];
-        const dist = Math.hypot(cp.x - x, cp.z - z);
-        if (dist > cp.r) break;
+    if (phase === 'play' && cpIndex < activeCps.length) {
+      const cp = activeCps[cpIndex];
+      const dist = Math.hypot(cp.x - x, cp.z - z);
+      // Standing inside a gate at the spawn does not count. Leave, then enter.
+      if (dist > cp.r + 1.5) cpArmed = true;
+      if (cpArmed && dist <= cp.r) {
         accuracySum += Math.max(0, 1 - dist / cp.r);
         run += Math.round(90 + Math.max(0, 1 - dist / cp.r) * 80);
         cpIndex += 1;
+        cpArmed = false;
         audio.checkpoint();
         ui.setToast('好棒！');
         burst();
@@ -853,8 +899,15 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     pressLatch = Math.max(0, pressLatch - dt);
     if (!nocollide && phase === 'play' && alt < 10) {
       const contact = resolveContact();
-      if (contact && contact.first && contact.closing > 7.5 && invuln <= 0 && onPavement(x, z)) bump();
+      if (!contact) {
+        if (invuln <= 0) armedHit = true;
+      } else if (armedHit && invuln <= 0 && contact.closing > 7.5 && onPavement(x, z)) {
+        // One contact, one heart, until the plane is clear again.
+        bump();
+        armedHit = false;
+      }
     }
+    noteYield();
 
     if (phase === 'play') {
       elapsed += dt;
@@ -878,21 +931,32 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   }
 
   function updateAir(dt, control) {
-    const spec = specNow();
     appliedSteer = smoothSteer(appliedSteer, control.steer, dt);
     lastSteer = appliedSteer;
+    const ringHere = !landing && rings[ringIndex];
+    let behind = false;
+    if (ringHere) {
+      const along = (ringHere.x - x) * Math.sin(heading) + (ringHere.z - z) * Math.cos(heading);
+      behind = along < -6;
+    }
     const desired = landing
       ? landingHeading()
-      : (rings[ringIndex]
-        ? Math.atan2(rings[ringIndex].x - x, rings[ringIndex].z - z)
+      : (ringHere
+        ? Math.atan2(ringHere.x - x, ringHere.z - z)
         : heading);
     const player = appliedSteer;
     let turn = player;
     if (!bot) {
       const diff = wrapAngle(desired - heading);
-      const gate = landing ? 0.4 : 1;
-      const authority = landing ? (forceLand ? 1 : 0.82) : 0.62;
-      turn += clamp(diff * 1.15, -authority, authority) * (1 - Math.min(1, Math.abs(player) * gate));
+      // A missed ring stays the target. If it is behind the nose, ease off the
+      // stick and steer back so the plane cannot fly away in a straight line.
+      const authority = behind ? 0.9 : (landing ? (forceLand ? 1 : 0.82) : 0.62);
+      const assist = clamp(diff * 1.2, -authority, authority);
+      if (behind) turn = player * 0.3 + assist * 0.85;
+      else {
+        const stick = Math.min(1, Math.abs(player) * (landing ? 0.45 : 1));
+        turn = player + assist * (1 - stick);
+      }
     }
     heading = wrapAngle(heading + turn * airYawRate() * dt);
 
@@ -1036,9 +1100,9 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       time: formatTime(elapsed),
       urgent: false,
       score: bank + run,
-      speed: Math.round(Math.abs(speed) * 3.6),
+      speed: Math.round(travel),
       throttle: Math.round((phase === 'play' && !bot ? input.peekThrottle() : (airMode ? 0.7 : 0)) * 100),
-      alt: Math.round(alt),
+      alt: spec.goal === 'land' && (phase === 'rollout' || phase === 'clearing' || phase === 'clear' || alt < 1) ? 0 : Math.round(alt),
       hold: phase === 'play' && hazardAhead(),
       rotate: phase === 'play' && rotating && alt < 18 && !airMode && spec.goal !== 'taxi',
       checkpoint: progressText(),
@@ -1329,7 +1393,10 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     } else if (phase === 'clearing') {
       control = { steer: 0, throttle: 1, brake: false };
       clearTimer -= dt;
-      if (specNow().goal !== 'land') {
+      if (specNow().goal === 'land') {
+        alt = 0;
+        speed = Math.max(0, speed - 12 * dt);
+      } else {
         speed = Math.max(speed, 34);
         alt += 9 * dt;
         pitch += (0.2 - pitch) * Math.min(1, dt * 2);
@@ -1359,6 +1426,13 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     updateMarkers(t);
     updateChevrons(t);
     updateCamera(dt);
+    const step = Math.hypot(x - travelX, z - travelZ);
+    travelX = x;
+    travelZ = z;
+    const fromMotion = dt > 0.0001 ? (step / dt) * 3.6 : 0;
+    const kmh = Math.max(Math.abs(speed) * 3.6, fromMotion);
+    if (kmh < 0.6) travel = Math.max(0, travel - dt * 50);
+    else travel += (kmh - travel) * Math.min(1, dt * 8);
     if (phase === 'play' || phase === 'countdown' || phase === 'clearing' || phase === 'pause' || phase === 'rollout') {
       updateHud();
       drawMap();
@@ -1630,6 +1704,18 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     get landing() { return landing; },
     get ring() { return ringIndex; },
     get goal() { return specNow().goal; },
+    get yielded() { return yielded; },
+    get bus() {
+      const mover = movers.find((item) => item.id === 'bus');
+      if (!mover) return null;
+      return {
+        x: Math.round(mover.slot.obj.position.x),
+        z: Math.round(mover.slot.obj.position.z),
+        t: Math.round(mover.t),
+        released: mover.released,
+        speed: mover.speed,
+      };
+    },
     get hold() { return phase === 'play' && hazardAhead(); },
     get hint() { return document.querySelector('#hud-hint-text')?.textContent || ''; },
     get muted() { return audio.muted; },
