@@ -14,7 +14,7 @@
 6. **天上氣球**：圈圈再遠一點，還要碰到氣球。
 7. **輕輕落地**：繞一小圈，遊戲會幫忙對準跑道，輕輕落地。
 
-時間不會讓你失敗，畫面上的時鐘只是這關飛了多久。輕輕碰到飛機或建築會彈開，愛心會少一顆，但不會出現可怕的結束畫面。沒有碰撞、有把星星或氣球撿起來，就可以拿到三顆星。飛完一關就打開下一關。
+時間不會讓你失敗，畫面上的時鐘只是這關飛了多久。輕輕碰到飛機或建築會彈開一點，愛心會少一顆，但不會出現可怕的結束畫面。按住煞車久一點，飛機會慢慢往後滑。沒有碰撞、有把星星或氣球撿起來，就可以拿到三顆星。讓巴士走這一關不一樣：停下來，等巴士開過去，不要撞到，就有第三顆星。飛完一關就打開下一關。
 
 星星夠了，可以在「飛機顏色」換成天空、香蕉、草莓或草地，也可以貼上星星、愛心或雲朵。
 
@@ -96,7 +96,7 @@ gh api --method POST /repos/<你的帳號>/takeoff-little-captain/pages -f build
 | `?spawn=cp5` | Start just before checkpoint 5 |
 | `?spawn=tower` | Start on the runway about 30 m from the control tower, facing it |
 | `?spawn=truck` | Start on the taxiway, beside the service road |
-| `?spawn=bump` | Face the parked airliner. Push the throttle to hit it once. Does not save |
+| `?spawn=bump` | Face the parked airliner. The plane stays still until the throttle is pushed, then one hit. Does not save |
 | `?spawn=sky` | Start airborne, aimed at the first cloud ring (`?level=5` or `6`) |
 | `?spawn=land` | Start on short final for the landing flight (`?level=7`) |
 

@@ -130,7 +130,7 @@ export const LEVELS = [
     par: 180,
     brief: '巴士會從前面開過。停下來等它過去，再起飛。',
     yield: true,
-    traffic: [{ id: 'bus', speed: 4.2 }],
+    traffic: [{ id: 'bus', speed: 6.5 }],
     checkpoints: CHECKPOINTS,
     collectibles: [
       { x: -50, y: 1.7, z: 50, kind: 'star' },
@@ -188,15 +188,17 @@ export const LEVELS = [
 ];
 
 export const TRAFFIC = {
-  // Crosses the north–south taxiway once, and waits until the plane is close
-  // so the crossing happens in front of the player.
+  // Crosses the taxiway well south of where a plane stops to wait (around
+  // z=20–40), then parks on the west apron, off the driving line.
+  // clearX: once the bus center is west of this, the body has left the lane.
   bus: {
     model: 'bus',
-    from: { x: -92, z: 26 },
-    to: { x: -28, z: 26 },
+    from: { x: -26, z: -14 },
+    to: { x: -102, z: -14 },
     r: 3.4,
-    hold: 24,
+    hold: 56,
     once: true,
+    clearX: -70,
   },
 };
 

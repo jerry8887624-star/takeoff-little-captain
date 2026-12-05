@@ -161,8 +161,19 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
   let ringsPassed = 0;
   let ringsMissed = 0;
   let yielded = false;
+  let waitedForBus = false;
   let cpArmed = false;
   let armedHit = true;
+  let clearTime = 0;
+  let apartX = 0;
+  let apartZ = 0;
+  let haveApart = false;
+  let shoveT = 0;
+  let shoveX = 0;
+  let shoveZ = 0;
+  let shoveCount = 0;
+  let brakeHold = 0;
+  let drove = true;
   let offRoad = 0;
   let airMode = false;
   let landing = false;
@@ -298,6 +309,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
         dir: 1,
         hold: def.hold || 0,
         once: !!def.once,
+        clearX: def.clearX,
         released: !def.hold,
       });
       slot.obj.scale.setScalar(item.id === 'bus' ? 1.25 : 1);
@@ -389,8 +401,15 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     ringsPassed = 0;
     ringsMissed = 0;
     yielded = false;
+    waitedForBus = false;
     cpArmed = false;
     armedHit = true;
+    clearTime = 0;
+    haveApart = false;
+    shoveT = 0;
+    shoveCount = 0;
+    brakeHold = 0;
+    drove = spawnName !== 'bump';
     offRoad = 0;
     airMode = false;
     landing = false;
@@ -522,14 +541,24 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     touchOn();
   }
 
+  function yieldCopy(got) {
+    return got
+      ? '你有停下來，等巴士開過去，也沒有撞到。第三顆星是你的！'
+      : '第三顆星要這樣拿：停下來，等巴士開過去，不要撞到它。';
+  }
+
   function rateStars() {
     const spec = specNow();
     let stars = 1;
     if (bumps <= 1) stars += 1;
-    const collectOk = picksTotal === 0 || picked >= Math.ceil(picksTotal * 0.6);
-    const timeOk = !(spec.par > 0) || elapsed <= spec.par;
-    const yieldOk = !spec.yield || yielded;
-    if (bumps === 0 && collectOk && timeOk && ringsMissed === 0 && yieldOk) stars += 1;
+    if (spec.yield) {
+      // Star 3 is the bus lesson itself: stop, let it pass, don't touch it.
+      if (bumps === 0 && yielded) stars += 1;
+    } else {
+      const collectOk = picksTotal === 0 || picked >= Math.ceil(picksTotal * 0.6);
+      const timeOk = !(spec.par > 0) || elapsed <= spec.par;
+      if (bumps === 0 && collectOk && timeOk && ringsMissed === 0) stars += 1;
+    }
     return Math.min(3, stars);
   }
 
@@ -545,6 +574,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       ? { justUnlocked: false, colors: [], stickers: [] }
       : save.record(levelIndex, stars, bankPlus(), LEVELS.length);
     const extraBits = [];
+    if (spec.yield) extraBits.push(yieldCopy(bumps === 0 && yielded));
     if (rec.justUnlocked) extraBits.push('下一關打開了。');
     if (rec.colors.length) extraBits.push(`可以換「${rec.colors.join('、')}」顏色了。`);
     if (rec.stickers.length) extraBits.push(`新貼紙：${rec.stickers.join('、')}。`);
@@ -556,6 +586,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       rows: [
         ['飛完了', '好棒'],
         ['碰撞', bumps ? `${bumps} 次` : '沒有'],
+        ...(spec.yield ? [['等巴士', bumps === 0 && yielded ? '有等' : '再等一次']] : []),
         ['撿到', picksTotal ? `${picked}／${picksTotal}` : '—'],
         ['分數', String(run)],
       ],
@@ -680,12 +711,36 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     if (!hit) return null;
     const fx = Math.sin(heading);
     const fz = Math.cos(heading);
-    const closing = Math.max(0, -(fx * hit.nx + fz * hit.nz) * speed);
-    const first = pressLatch <= 0;
+    const travel = Math.abs(speed);
+    const closing = Math.max(0, -(fx * hit.nx + fz * hit.nz) * travel);
     pushOutOfColliders();
-    speed *= first ? 0.62 : 0.4;
+    // Drop speed into the obstacle so throttle cannot pin the nose in place.
+    speed *= 0.45;
+    if (hit.vehicle) speed = Math.min(speed, 1.2);
     pressLatch = 0.55;
-    return { closing, first, vehicle: !!hit.vehicle };
+    return { closing, travel, vehicle: !!hit.vehicle, nx: hit.nx, nz: hit.nz };
+  }
+
+  /** One shove per contact episode, then smaller nudges if still overlapping. */
+  function beginShove(nx, nz) {
+    const fx = Math.sin(heading);
+    const fz = Math.cos(heading);
+    let sx = nx - fx * 0.95;
+    let sz = nz - fz * 0.95;
+    const mag = Math.hypot(sx, sz) || 1;
+    shoveX = sx / mag;
+    shoveZ = sz / mag;
+    const first = shoveCount === 0;
+    const kick = first ? 1.7 : 0.45;
+    x += shoveX * kick;
+    z += shoveZ * kick;
+    shoveT = first ? 0.5 : 0.22;
+    shoveCount += 1;
+    speed = Math.min(speed, first ? 1.2 : 0.8);
+    apartX = x;
+    apartZ = z;
+    haveApart = true;
+    clearTime = 0;
   }
 
   function bump() {
@@ -755,9 +810,12 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     if (!bus) return;
     const bx = bus.slot.obj.position.x;
     const bz = bus.slot.obj.position.z;
-    const onLane = bx > -62 && bx < -38;
-    const waiting = speed < 2.4 && z > bz - 4 && z < bz + 36;
-    if (onLane && waiting) yielded = true;
+    const crossing = bx < -38 && bx > -62;
+    // North of the bus, almost stopped, while it is in front or on the lane.
+    const stopped = speed < 2.6 && z > bz + 8;
+    if ((crossing || hazardAhead()) && stopped) waitedForBus = true;
+    const passed = bx <= (bus.clearX ?? -70);
+    if (waitedForBus && passed) yielded = true;
   }
 
   function hazardAhead() {
@@ -882,8 +940,32 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     speed = Math.max(0, Math.min(72, speed + accel * dt));
     if (!rolling && alt < 1 && speed > maxSpeed) speed = Math.max(maxSpeed, speed - 10 * dt);
 
+    // The bump spawn must not creep into the parked airliner on its own.
+    if (bumpTest && !drove) {
+      if (control.throttle >= 0.05) drove = true;
+      else speed = 0;
+    }
+
+    // Brake wins over a latched throttle, so holding it after a stop creeps backward.
+    if (control.brake && alt < 1.5 && !rolling && drove) brakeHold += dt;
+    else if (!control.brake) brakeHold = 0;
+
     x += Math.sin(heading) * speed * dt;
     z += Math.cos(heading) * speed * dt;
+    // Holding the brake after a stop creeps backward, so a nose against a
+    // parked airliner can come free without only steering along it.
+    if (brakeHold > 0.6 && speed < 0.7 && alt < 1.5 && !rolling && drove) {
+      const rev = Math.min(1.7, 0.55 + (brakeHold - 0.6) * 0.85);
+      x -= Math.sin(heading) * rev * dt;
+      z -= Math.cos(heading) * rev * dt;
+    }
+    if (shoveT > 0) {
+      const step = Math.min(shoveT, dt);
+      x += shoveX * 6.2 * step;
+      z += shoveZ * 6.2 * step;
+      shoveT -= dt;
+      speed = Math.min(speed, 1.2);
+    }
     if (alt < 8) {
       const held = clampInBounds(x, z, BOUNDS);
       if (held.hit) {
@@ -892,7 +974,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
         speed *= 0.55;
       }
     }
-    if (!airMode && alt < 1.2 && !onPavement(x, z)) {
+    if (!airMode && alt < 1.2 && !onPavement(x, z) && drove) {
       offRoad += dt;
       if (offRoad > 3) {
         const back = nearestRoad(x, z);
@@ -937,15 +1019,30 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     if (!nocollide && phase === 'play' && alt < 10) {
       const contact = resolveContact();
       if (!contact) {
-        if (invuln <= 0) armedHit = true;
-      } else if (armedHit && invuln <= 0 && (contact.vehicle || onPavement(x, z))) {
-        // A wing brushing the bus has a sideways normal, so closing speed along
-        // that normal stays small. Use the plane's own speed for vehicles.
-        const impact = contact.vehicle ? Math.max(contact.closing, speed * 0.7) : contact.closing;
-        const needed = contact.vehicle ? 2.4 : 7.5;
-        if (impact > needed) {
-          bump();
-          armedHit = false;
+        clearTime += dt;
+        const apart = haveApart ? Math.hypot(x - apartX, z - apartZ) : 2;
+        // Re-arm only after the plane has actually left the obstacle, in both
+        // time and distance. One clear frame used to count as a new hit.
+        if (!haveApart || (clearTime >= 1.25 && apart >= 2 && invuln <= 0)) {
+          armedHit = true;
+          if (apart >= 2) shoveCount = 0;
+        }
+      } else {
+        clearTime = 0;
+        const impact = contact.vehicle ? Math.max(contact.closing, contact.travel * 0.7) : contact.closing;
+        if (shoveT <= 0) beginShove(contact.nx, contact.nz);
+        if (armedHit && invuln <= 0 && (contact.vehicle || onPavement(x, z))) {
+          // A wing brushing the bus has a sideways normal, so closing speed along
+          // that normal stays small. Use the plane's own speed for vehicles.
+          const needed = contact.vehicle ? 2.4 : 7.5;
+          if (impact > needed) {
+            bump();
+            armedHit = false;
+            apartX = x;
+            apartZ = z;
+            haveApart = true;
+            clearTime = 0;
+          }
         }
       }
     }
@@ -1631,10 +1728,11 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
       name: level.name,
       stars: debugStars,
       cheer: debugStars >= 3 ? '太棒了！' : debugStars === 2 ? '很好喔！' : '你做到了！',
-      extra: '',
+      extra: level.yield ? yieldCopy(debugStars >= 3 && bumps === 0) : '',
       rows: [
         ['飛完了', '好棒'],
         ['碰撞', bumps ? `${bumps} 次` : '沒有'],
+        ...(level.yield ? [['等巴士', debugStars >= 3 && bumps === 0 ? '有等' : '再等一次']] : []),
         ['撿到', '—'],
         ['分數', String(bank + run)],
       ],
@@ -1764,6 +1862,7 @@ export function createGame({ renderer, scene, camera, world, assets, ui, input, 
     get ring() { return ringIndex; },
     get goal() { return specNow().goal; },
     get yielded() { return yielded; },
+    get t() { return elapsed; },
     get bus() {
       const mover = movers.find((item) => item.id === 'bus');
       if (!mover) return null;
